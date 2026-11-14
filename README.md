@@ -133,6 +133,43 @@ See [the opening slice and verification guide](OPENING-EXPEDITION.md),
 [the prior learning upgrade checklist](LEARNING-UPGRADE-CHECKLIST.md).
 Tests now include test/opening.js for the complete first expedition.
 
+## Built, not typed — 0.53 beta (testing)
+
+- **Guardian orders:** today's guardian request is now an exact garden bed, such as
+  "6 rows of 4", from the realm the child is learning and a fact not yet secure (2 to 6
+  in each row). "Build it with Buzz" hops to a clear spot in Willow Fields (the home
+  meadow if needed); the guardian brings the seed plots. Each tap plants one whole row,
+  with a running skip-count (4, 8, 12 …). The finished bed asks "how many?", and the right
+  count delivers the order (+10 gems), records the fact as answered on their own, and the
+  bed blooms like any counted bed. Rules: `order-start`, `order-row`, `orderSpot`,
+  `orderRows` in public/camp-v2.js; the bed in progress is saved as `order`.
+- **The first minute:** a brand-new explorer starts in Willowbrook with Poof's 2 × 3
+  garden. Planting two rows and counting six shows "2 × 3 = 6: that is multiplying", then
+  "Meet Poof" opens the ×0 lesson. Poof's lesson is still one tap away on the welcome card.
+- **No 3D graphics:** the order, first-garden, count and Today cards now stay open when
+  the camp falls back to its no-graphics mode, so the flow works there too.
+- The map's Build button names the order ("Buzz needs 6 rows of 4").
+- Tests: test/camp-orders.js.
+
+## One button, one finish line — 0.52 beta (testing)
+
+- **Today's expedition:** a strip above the map's one button shows three steps: Remember
+  (a warm-up of facts from earlier days, or clear when fewer than 3 are due), Learn (one
+  finished learning round) and Build (a visit to Willowbrook). After a learning round the
+  button becomes "Build in Willowbrook" ("Keep learning" skips it). Three steps done shows
+  "Done for today!" once, and the button still offers more. Rules: public/expedition.js;
+  stored as `journey.today`.
+- **Realm page:** opens on the one recommended step; stars, Fact Trail, collection and the
+  four modes are folded under "More in this realm".
+- **Read aloud:** lesson prompts, word problems and hints are spoken with the device's own
+  voice, and a speaker button repeats them. Parents > Preferences > "Read aloud" turns the
+  automatic reading off. No voice on the device: buttons are not drawn. public/narrate.js.
+- **Hints name the slip:** a wrong answer is diagnosed before the general strategy: one
+  group short or over, adding instead of multiplying, swapped digits, a neighbouring fact,
+  a zero or tens slip, a near miss, and division guesses checked by multiplying.
+  public/mistakes.js.
+- Tests: test/session.js.
+
 ## Clearer lessons — 0.51 beta (testing)
 
 A wording pass over every realm lesson, the ×0 and ×9 lessons, the realm tips and hints,

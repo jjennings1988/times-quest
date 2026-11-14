@@ -84,6 +84,19 @@ The painted map stays the default; switching off returns it instantly.
   sit below the map buttons, and Mount Twelve's peak is whole. Zoom in and out:
   the top margin grows and shrinks with the map. Eight Ice Caves (once unlocked)
   sits in the foot of its mountain.
+- **Built, not typed (0.53):** create a new explorer: the first button is "Plant my first
+  garden". In Willowbrook, plant two rows of 3, count 6, see "2 × 3 = 6", then "Meet Poof"
+  opens the ×0 lesson. On a profile with a realm restored: Today at camp shows the
+  guardian's order ("6 rows of 4"); build it row by row in Willow Fields, count it, and the
+  order is delivered for 10 gems. Leave halfway and return: "Keep planting" continues the
+  same bed. The next day's order is a different fact.
+- **One button, one finish line (0.52):** on the map, "Today" shows Remember, Learn, Build.
+  Finish any learning round: Learn is ticked, the results screen's gold button is "Build in
+  Willowbrook", and so is the map's button. Visit Willowbrook: "Today's expedition is
+  complete!" and the strip reads "Done for today!". Answer 7 × 8 with 48: the hint starts
+  "48 is 6 groups of 8. You need 7: add one more 8." With sound on, lessons and hints are
+  read aloud; the speaker button repeats them; Parents > Preferences > Read aloud stops the
+  automatic reading. Listen on a phone and a tablet: voices differ by device.
 - **Getting around and worn in (0.49/0.50):** hop to the Guardian Grove from the
   signpost: you land on the grove road, walk through the arch, and the guardians come
   out to meet you. With a visitor today, the note says they are walking over; watch

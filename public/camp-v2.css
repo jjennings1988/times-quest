@@ -112,3 +112,6 @@
 .cv2-selection .cv2-swatches{flex:1 1 100%;order:20;justify-content:flex-start;margin:4px 0 0}
 .cv2-selection .cv2-actions>button{flex:1 1 auto}
 .cv2-swatches button{flex:0 0 44px!important;width:44px!important;height:44px!important;padding:0!important;min-width:0!important}
+
+/* Guardian orders: rows still to plant are faint */
+.cv2-array-row.todo i{opacity:.22}.cv2-order p[role=status]{font-weight:800}

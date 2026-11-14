@@ -1,4 +1,7 @@
 /* Journey UI adapter. Domain lesson/evidence rules live in learning-journey.js. */
+/* Read aloud: a speaker button for any prompt, and automatic reading when the grown-up setting is on. */
+function sayBtn(text){return window.Narrator?Narrator.button(text):'';}
+function sayAuto(text){if(window.Narrator)Narrator.auto(text,!!state?.settings?.narrate);}
 function makeRoundGrantId(){return 'round-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10);}
 let profileEditing=false;
 const explorerNames=['Ember','River','Aspen','Sky','Rowan','Wren','Sage','Scout','Fern','Robin','Brook','Cedar','Maple','Sunny','Ash','Juniper','Reed','Clover','Willow'];
@@ -88,7 +91,7 @@ function renderJourney(){
   if(current?.family===0&&current.stage!=='choose'){renderZeroLesson();return;}
   if(current?.stage==='see'&&GuardianChapters.chapters[current.family]){renderGuardianLesson();return;}
   if(!current){
-    host.innerHTML=`<div class="journey-heading"><small>YOUR EXPEDITION</small><h1>Make this world your own</h1><p>Help the guardians, discover creatures, and build a home for your adventures.</p></div>${lessonLandscape(0)}<section class="journey-card"><h2>A little mystery in Zero Marsh</h2><p>Poof has found some empty baskets. Explore two surprising ways to make zero, then bring the first warm light home.</p><button class="btn gold" onclick="beginLesson(0)">Show me how</button><button class="btn secondary" onclick="chooseStartingRoute()">I have multiplied before</button><button class="btn ghost" onclick="state.journey.onboardingDone=true;saveState();showScreen('screen-map')">Explore the map first</button></section>`;
+    host.innerHTML=`<div class="journey-heading"><small>YOUR EXPEDITION</small><h1>Make this world your own</h1><p>Help the guardians, discover creatures, and build a home for your adventures.</p></div>${lessonLandscape(0)}<section class="journey-card"><h2>Start with a garden</h2><p>Your own clearing is waiting in Willowbrook. Plant 2 rows of 3 seed plots and see what you have made. Then Poof has a little mystery for you in Zero Marsh.</p><button class="btn gold" onclick="state.journey.onboardingDone=true;saveState();visitCamp()">Plant my first garden</button><button class="btn secondary" onclick="beginLesson(0)">Go straight to Poof’s lesson</button><button class="btn secondary" onclick="chooseStartingRoute()">I have multiplied before</button><button class="btn ghost" onclick="state.journey.onboardingDone=true;saveState();showScreen('screen-map')">Explore the map first</button></section>`;
     return;
   }
   if(current.stage==='choose'){
@@ -154,11 +157,14 @@ function finishJourneyRound(qz,passed){
 function beginStartingLesson(fam){if(!state.journey.routes.includes(fam))state.journey.routes.push(fam);beginLesson(fam);}
 function showQuestionHelp(){
   if(!quiz||quiz.locked)return;
-  const q=quiz.queue[quiz.idx];q.assisted=true;q.restoreSupport=true;quiz.locked=true;cancelAnimationFrame(qTimerRAF);checkpointRound();saveState();showHint(q);
+  const q=quiz.queue[quiz.idx];q.assisted=true;delete q.lastGiven;q.restoreSupport=true;quiz.locked=true;cancelAnimationFrame(qTimerRAF);checkpointRound();saveState();showHint(q);
 }
 function renderQuestionContext(q){
   const fam=quiz.fams.length===1?quiz.fams[0]:q.a;
-  $('question-context').innerHTML=`${realmCharacter(fam)}<div><strong>${escapeHtml(quiz.title)}</strong><p>${escapeHtml(q.prompt||`Take your time. ${REALMS[fam].petName} can help you think.`)}</p></div>`;
+  // Word problems are read aloud; a bare fact gets a speaker button only.
+  const wordy=!!q.prompt&&['lesson','boss'].includes(quiz.mode),spoken=(q.prompt?q.prompt+' ':'')+q.text;
+  $('question-context').innerHTML=`${realmCharacter(fam)}<div><strong>${escapeHtml(quiz.title)}</strong><p>${escapeHtml(q.prompt||`Take your time. ${REALMS[fam].petName} can help you think.`)}${sayBtn(spoken)}</p></div>`;
+  if(wordy)sayAuto(q.prompt);
   if(quiz.mode==='fact-trail')$('question-context').querySelector('div').insertAdjacentHTML('beforeend',`<strong class="trail-quiz-progress">${factTrailProgress(fam).count}/13 checked for star 3</strong>`);
   $('question-help').hidden=false;
   $('question-help').textContent=`Show me · ${REALMS[fam].petName}`;

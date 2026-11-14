@@ -49,17 +49,21 @@ function renderFamilyLesson(){
     if(s.phase===2&&done)controls+=s.solved?`<p class="strategy-discovery">${d.discovery}${f===11?' Try 12 in each bundle: copying the digits does not work for 12, but ten bundles plus one more bundle does.':''}</p>${alt?`<fieldset class="strategy-choices strategy-another"><legend><small>OPTIONAL</small>${alt.q}</legend>${alt.options.map((text,i)=>`<button data-strategy-focus="another-${i}" aria-pressed="${s.another===i}" onclick="strategyAction('another',${i})">${text}</button>`).join('')}</fieldset>`:''}<button class="btn gold" onclick="startGuardianTry()">Try four new problems</button>`:strategyAnswerForm(f,s,d);
   }
   const intro=s.phase===0?p.prompt:s.phase===1?(s.predicted?`Now build it to check your prediction.`:s.planned?`Each ${d.group} now holds ${s.each} ${d.unit}. Make a prediction first.`:`Each ${d.group} now holds ${s.each} ${d.unit}. First, choose the plan.`):s.chosen?`Build ${f} ${d.group}${f===1?'':'s'} of ${s.each} the same way. Then find the total.`:`Pick how many ${d.unit} go in each ${d.group}. Then build it and find the total.`;
+  // Read aloud: feedback first when there is some, then the question the child must answer now.
+  const ask=s.phase===1&&!s.planned?plan.q:s.phase===1&&!s.predicted?p.predict(s.each):s.phase===0&&done&&!s.explained?p.reason:'';
+  const spoken=s.feedback?s.feedback+(ask?' '+ask:''):ask?intro+' '+ask:intro;
   $('screen-journey').style.backgroundImage=`url('art/battle/bg-battle-x${f}-portrait.webp')`;
   $('journey-body').innerHTML=`<div class="guardian-chapter strategy-chapter" style="--strategy-color:${d.color}">
     <div class="strategy-nav"><button onclick="saveState();showScreen('screen-map')" aria-label="Save lesson and return to map">← Map</button><span>${s.phase+1} of 3 · No timer</span></div>
     <div class="strategy-scene-band" aria-hidden="true">${paintedRealmScene(f,'lesson',s.phase/2)}</div>
-    <div class="strategy-heading"><img src="art/realm/pet-${f}.png" alt="${escapeHtml(REALMS[f].petName)}"><div><small>${d.title} · ×${f}</small><h1>${heading}</h1></div></div>
+    <div class="strategy-heading"><img src="art/realm/pet-${f}.png" alt="${escapeHtml(REALMS[f].petName)}"><div><small>${d.title} · ×${f}</small><h1>${heading}</h1></div>${sayBtn([intro,ask,s.feedback].filter(Boolean).join(' '))}</div>
     <section class="journey-card strategy-card"><h2>${s.phase===0&&!s.explained?escapeHtml(d.goal):p.idea}</h2><p>${intro}</p>${decision}
     ${locked&&s.phase===2?'':`<div class="strategy-workshop strategy-world-${f}"><div class="strategy-equation" aria-live="polite">${FamilyLessons.expression(s)}</div>${strategyBoard(f,s)}<p class="strategy-count">${f===10&&s.step?`${s.each} bundles of ten`:c.groups+' equal group'+(c.groups===1?'':'s')+' of '+s.each}${f===5?' at Slap’s dock':''}${revealed?' · '+c.total+' '+d.unit:'. Find their total.'}</p>${p.groups.length>2?`<p class="strategy-trace">Groups: ${p.groups.slice(0,s.step+1).join(' → ')}</p>`:''}</div>`}
     <p id="strategy-feedback" class="strategy-feedback" role="status" tabindex="-1">${escapeHtml(s.feedback)}</p>${controls}
     ${s.phase===0&&!s.step&&!s.moved.length&&strategySiblingDone(f)?`<button class="btn secondary strategy-quick" onclick="strategyAction('quick')">I did a trick like this in ${escapeHtml(strategySiblingDone(f))} · skip ahead</button>`:''}
     ${s.phase===0&&!s.step&&!s.moved.length?'<button class="btn ghost strategy-skip" onclick="startGuardianTry(true)">I already know this trick · show me four problems</button>':''}
     <button class="btn ghost" onclick="saveState();showScreen('screen-map')">Save and explore</button></section></div>`;
+  sayAuto(spoken);
 }
 /* A completed lesson from the same strategy group lets a child skip the discovery they have already made. */
 function strategySiblingDone(f){const g=FamilyLessons.groupOf(f);const other=g&&FamilyLessons.GROUPS[g].find(x=>x!==f&&state.journey.lessons[x]?.completed);return other!==undefined&&other!==null&&g?REALMS[other].name:'';}

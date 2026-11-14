@@ -526,6 +526,15 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,[role="button"]:
   font-weight:700;font-size:15px;text-align:center;box-shadow:0 4px 0 rgba(0,0,0,.25);
 }
 .hint-card .hint-title{font-family:var(--display);font-weight:800;font-size:16px;margin-bottom:4px}
+.hint-mistake{margin:0 0 9px;padding:9px 11px;border-radius:12px;background:#FFE2C2;color:#5a2f0a;font-size:14px;font-weight:800;line-height:1.3}
+.say-btn{display:inline-grid;place-items:center;vertical-align:middle;width:34px;height:34px;min-width:34px;margin-left:6px;padding:0;border-radius:50%;border:1.5px solid rgba(45,42,74,.25);background:#fff8e6;color:#2D2A4A;cursor:pointer}
+.say-btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.say-btn:focus-visible{outline:3px solid #FFC53D;outline-offset:2px}
+.today-strip{pointer-events:auto;display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;margin:0 auto 8px;padding:6px 10px;width:max-content;max-width:100%;border-radius:14px;background:#1d1a38e0;color:#fff3d6;font:800 12px var(--body);border:1px solid #fff4}
+.today-strip strong{font-family:var(--display);font-size:13px;margin-right:2px}.today-step{display:inline-flex;align-items:center;gap:5px;padding:3px 9px 3px 4px;border-radius:999px;background:#ffffff14;opacity:.75}
+.today-step i{display:grid;place-items:center;width:18px;height:18px;border-radius:50%;border:2px solid #fff8;font-style:normal;font-size:11px;line-height:1}
+.today-step.done,.today-step.clear{opacity:1}.today-step.done i,.today-step.clear i{background:#7BD88F;border-color:#7BD88F;color:#12301c}.today-step.current{opacity:1;background:#FFC53D;color:#2D2A4A}.today-step.current i{border-color:#2D2A4A}
+.today-strip.complete{background:#1f4a32e6;border-color:#7BD88F}.results-wrap .today-strip{margin:10px auto}
+.realm-more{margin-top:12px}.realm-more>summary{cursor:pointer;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.08);color:#fff3d6;font:800 14px var(--body);list-style:none}.realm-more>summary::-webkit-details-marker{display:none}.realm-more>summary::after{content:' ▾'}.realm-more[open]>summary::after{content:' ▴'}
 .hint-strategy-label{display:inline-block;margin:1px 0 7px;padding:3px 8px;border-radius:999px;background:#E8D7A9;color:#604812;font-size:9px;font-weight:900;letter-spacing:.7px;text-transform:uppercase}
 .hint-review-note{margin-top:9px;padding:8px 10px;border-radius:11px;background:#FFF0B8;color:#624A10;font-size:11px;font-weight:900;line-height:1.3}
 .worked-example{margin-top:9px;padding:10px;border-radius:13px;background:#F7EBCB;border:1.5px solid #D6BD79;text-align:left}
@@ -941,7 +950,7 @@ body.reduce-motion .camp-viewport{scroll-snap-type:none}
       </div>
       <div id="map-trail"></div>
     </div>
-    <div class="map-continue-wrap"><button class="btn gold continue-btn" id="continue-btn" onclick="doContinue()"></button><button class="continue-skip" id="continue-skip" hidden onclick="skipDayOffer()">Not today</button></div>
+    <div class="map-continue-wrap"><div id="today-strip-host"></div><button class="btn gold continue-btn" id="continue-btn" onclick="doContinue()"></button><button class="continue-skip" id="continue-skip" hidden onclick="skipDayOffer()">Not today</button></div>
   </div>
 
   <!-- ============ REALM SCREEN ============ -->
@@ -1081,6 +1090,9 @@ body.reduce-motion .camp-viewport{scroll-snap-type:none}
 <script src="learning-journey.js"></script>
 <script src="realm-trail.js"></script>
 <script src="math-visuals.js"></script>
+<script src="mistakes.js"></script>
+<script src="narrate.js"></script>
+<script src="expedition.js"></script>
 <script src="camp-guide.js"></script>
 <script src="camp-v2.js"></script>
 <script src="camp-goals.js"></script>
@@ -1478,7 +1490,7 @@ const RATING_LABEL = ["undiscovered","discovered","befriending","befriending","c
    Defaults below reproduce the game's original behaviour exactly, so an
    existing save that predates settings plays identically until something
    is changed on purpose. */
-const APP_VERSION = '0.51.0-beta.1';
+const APP_VERSION = '0.53.0-beta.1';
 const FAST_MS = 4000;          // default bonus window
 const WINDOW_CHOICES = [3000,4000,6000,8000];
 const ROUND_CHOICES  = [8,12,16];
@@ -1493,6 +1505,7 @@ const PREF_DEFAULTS = {
   sound:  true,     // reward + feedback sounds
   clicks: true,     // keypad tap sounds
   ambience: false,  // optional, low-volume Base Camp soundscape
+  narrate: true,    // read lesson prompts, word problems and hints aloud
   chartMap: false,  // testing: the hand-drawn, code-painted adventure map
   chartPencil: false, // the hand-drawn map in pencil only, as it looks before a realm is restored
 };
@@ -1939,6 +1952,7 @@ function syncCampAmbience(){
 /* ---------- UI helpers ---------- */
 function $(id){ return document.getElementById(id); }
 function showScreen(id){
+  if(window.Narrator)Narrator.reset();
   if(id==='screen-camp')id='screen-camp-v2';
   const renderStarted=performance.now();
   if(id!=='screen-camp-v2'&&campV2Session){campV2Session.dispose();campV2Session=null;}
@@ -2011,7 +2025,14 @@ function checkDaily(){
     saveState();
   }
 }
-function questText(){return {t:'A small expedition',s:'Complete a round with 3 correct answers, supported or independent. +10 gems once today.'};}
+function questText(){return {t:'Today’s expedition',s:'Remember, learn, then build. A learning round with 3 correct answers earns +10 gems once today.'};}
+/* Today's expedition: remember → learn → build, with a visible finish line. Rules live in expedition.js. */
+function expeditionToday(){const day=dateKey();if(state.journey.today?.day!==day)state.journey.today=Expedition.normalize(null,day);return state.journey.today;}
+function markExpedition(step){state.journey.today=Expedition.mark(expeditionToday(),dateKey(),step);}
+function expeditionView(){const t=expeditionToday();return Expedition.view({...t,skipRemember:t.skipRemember||dayOffers().review},dateKey(),{due:dueFactEntries(4).length});}
+function expeditionStrip(){const v=expeditionView();return `<div class="today-strip${v.complete?' complete':''}" role="group" aria-label="${v.summary}"><strong>${v.complete?'Done for today!':'Today'}</strong>${v.steps.map(s=>`<span class="today-step ${s.state}${s.current?' current':''}" title="${s.note}"><i aria-hidden="true">${s.state==='done'||s.state==='clear'?'✓':s.state==='skipped'?'–':''}</i>${s.label}<span class="sr-only">: ${s.note}</span></span>`).join('')}</div>`;}
+/* Cheer once when the third step lands. */
+function cheerExpedition(){if(!expeditionView().cheer)return false;markExpedition('cheered');toast('Today’s expedition is complete! See you tomorrow.');confetti(40);return true;}
 
 function completeRound(correctCount, fams){
   // daily quest
@@ -2095,12 +2116,15 @@ function claimRealmStarRewards(fam){
 /* One button that picks the right next thing, so opening the app to a menu of
    four modes he has no basis for choosing between is optional, not mandatory. */
 function nextAction(){
-  if(!state.journey.onboardingDone)return {icon:'learn',label:'Start my expedition',sub:'Meet Poof in Zero Marsh',fn:startWelcome,args:[]};
+  if(!state.journey.onboardingDone)return {icon:'learn',label:'Start my expedition',sub:'Plant your first garden in Willowbrook',fn:startWelcome,args:[]};
   if(state.journey.resume)return {icon:'learn',label:'Resume my round',sub:'Your completed answers are saved',fn:resumeRound,args:[]};
   if(state.journey.current)return {icon:'learn',label:'Continue my lesson',sub:'Your guardian is waiting',fn:resumeLesson,args:[]};
   // A returning day starts with memory: a short warm-up of due facts, then a Fact Trail from an earlier day. Both can be skipped.
   const today=dateKey(),offers=dayOffers(),due=offers.review?0:dueFactEntries(4).length;
   if(!offers.review&&due>=3)return {icon:'heal',label:'Warm up with facts to remember',sub:`${Math.min(4,due)} facts from earlier days · no timer`,fn:startWarmup,args:[],offer:'review'};
+  // Today's expedition ends in Willowbrook: once a learning step is done, the one button leads there.
+  const exp=expeditionToday();
+  if(exp.learn&&!exp.build&&!exp.keepLearning){const r=campRequest();return {icon:'camp',label:'Build in Willowbrook',sub:r&&Number.isInteger(r.each)?`${r.name} needs ${r.family} rows of ${r.each} · the last step for today`:'Use today’s gems · the last step for today',fn:visitCamp,args:[],offer:'build'};}
   const trailFam=REALM_ORDER.find(f=>state.realms[f].conquered&&realmStars(f).stars<3&&(state.realms[f].conqueredDay||'')<today);
   if(!offers.trail&&trailFam!==undefined)return {icon:'target',label:'Fact Trail facts are ready',sub:`×${trailFam} · ${factTrailProgress(trailFam).count}/13 checked · from an earlier adventure`,fn:startFactTrail,args:[trailFam],offer:'trail'};
   if(allConquered()){
@@ -2181,7 +2205,8 @@ function renderMap(){
   const trail=$('map-trail');
   const act=nextAction();
   $('continue-btn').innerHTML=`${icon(act.icon)}<span>${act.label}<small>${act.sub}</small></span>`;
-  $('continue-skip').hidden=!act.offer;$('continue-skip').dataset.offer=act.offer||'';
+  $('continue-skip').hidden=!act.offer;$('continue-skip').dataset.offer=act.offer||'';$('continue-skip').textContent=act.offer==='build'?'Keep learning':'Not today';
+  $('today-strip-host').innerHTML=state.journey.onboardingDone?expeditionStrip():'';
   const unlocked=unlockedFamilies();
   const completedCount=conquestCount();
   const chart=useChartMap();
@@ -2272,8 +2297,9 @@ function openRealm(fam){
       ${paintedRealmStory(fam)}
       <div class="realm-guide"><div><div class="hello">Meet ${r.petName}</div><p>${lore.intro}</p><button class="guardian-card-button" onclick="openGuardianCard(${fam})">View guardian Quest Card</button></div></div>
     </section>
-    ${realmProgressGuide(fam)}
     <div class="realm-next-card"><div class="eyebrow">Recommended next</div><div class="next-title">${recommended.label}</div><button class="btn" onclick="${recommended.fn}">${icon(recommended.icon)}<span>${recommended.label}<small style="display:block;font:700 12px var(--body)">${recommended.sub}</small></span></button></div>
+    <details class="realm-more"><summary>★ ${realmStars(fam).stars}/3 · More in this realm</summary>
+    ${realmProgressGuide(fam)}
     ${factTrailCard(fam)}
     <div class="card realm-collection-card" style="display:flex;align-items:center;gap:10px;justify-content:space-between">
       <div><h3 style="margin:0">Fact Monster collection</h3><p style="margin:0">${seenCount}/13 discovered · ${caught}/13 caught · ${shiny}/13 shiny</p><p class="collection-note">A bonus collection from repeated practice. Catching every monster is not required for three stars.</p></div>
@@ -2284,7 +2310,7 @@ function openRealm(fam){
       <button class="mode-card" onclick="startPractice(${fam})">${icon('target')}<span class="nm">Practice</span><span class="sub">Warm-up and today's facts</span></button>
       <button class="mode-card ${ready?'':'locked'}" ${ready?'':'disabled'} onclick="startTrial(${fam})">${icon('trial')}<span class="nm">Realm Challenge</span><span class="sub">${trialDone?'Replay for practice · star 1 already earned':ready?`${challengeNeeds()} of ${challengeLength()} on your own · star 1`:'Learn with your guardian first'}</span></button>
       <button class="mode-card ${trialDone?'':'locked'}" ${trialDone?'':'disabled'} onclick="startBoss(${fam})">${icon('boss')}<span class="nm">Guardian encounter</span><span class="sub">${trialDone?(conquered?'Replay for fun · star 2 already earned':'Restore the realm for star 2'):'Earn star 1 first'}</span></button>
-    </div>`);
+    </div></details>`);
   showScreen('screen-realm');
 }
 function factTrailCard(fam){
@@ -2525,7 +2551,7 @@ function checkAnswer(){
         if(quiz.hearts===0) quiz.failedPending=true;
       }
     }
-    q.restoreSupport=true;checkpointRound();
+    q.lastGiven=parseInt(quiz.answer,10);q.restoreSupport=true;checkpointRound();
     saveState();
     const missedQuiz=quiz;
     setTimeout(()=>{if(quiz===missedQuiz)showHint(q);},450);
@@ -2550,7 +2576,10 @@ function showHint(q){
   const reviewNote=q.reviewQueued
     ? `<div class="hint-review-note">↻ We will revisit this fact once. Extra help is always available, and your progress is saved.</div>`
     : quiz.mode==='fact-trail'?'<div class="hint-review-note">This fact stays on your trail for another round. Try it on your own then. Your checked facts are safe.</div>':'';
-  $('hint-body').innerHTML = `<div class="hint-strategy-label">${strategy.label}</div><div>${strategy.body}</div>${workedExample(q)}${reviewNote}`;
+  // Name the slip the child actually made before the general strategy.
+  const slip=Number.isInteger(q.lastGiven)&&!q.assisted?Mistakes.diagnose(q,q.lastGiven):null;delete q.lastGiven;
+  $('hint-body').innerHTML = `${slip?`<div class="hint-mistake" data-mistake="${slip.kind}">${escapeHtml(slip.text)}</div>`:''}<div class="hint-strategy-label">${strategy.label}</div><div>${strategy.body}${sayBtn((slip?slip.text+' ':'')+strategy.body)}</div>${workedExample(q)}${reviewNote}`;
+  sayAuto((slip?slip.text+' ':'')+strategy.body);
   $('hint-btn').textContent = quiz.failedPending?'Save and see my next step':canRetry ? 'Got it — try again!' : 'Next question →';
   $('hint-card').style.display='block';
   $('keypad').style.display='none';
@@ -2641,6 +2670,7 @@ function finishQuiz(failed=false){
   if(passed && (qz.mode==='boss'||qz.mode==='summit'||qz.mode==='siege'||stars===3)){ confetti(); sfx.win(); }
   else if(stars>=1) sfx.win();
 
+  {const step=Expedition.stepForMode(qz.mode);if(step&&qz.correct+qz.recovered>=1)markExpedition(step);}
   const beforeRoundRewards=state.gems;
   completeRound(qz.correct+qz.recovered, qz.fams);
   creditLearningRound(qz,starReward.gems+Math.max(0,state.gems-beforeRoundRewards));
@@ -2660,13 +2690,17 @@ function finishQuiz(failed=false){
   const summary=Rounds.summary(qz,starReward.gems);
   const starLine=fam1!==null&&state.realms[fam1].conquered?`<p class="result-star-line" aria-label="${realmStars(fam1).stars} of 3 stars">${realmStars(fam1).stars===3?'⭐ 3 of 3 stars · Three-star realm':`⭐ ${realmStars(fam1).stars} of 3 stars · Fact Trail ${factTrailProgress(fam1).count}/13`}</p>`:'';
   // One primary next step, one alternative, and a calm way to stop. Camp news waits in one row.
+  // When building is all that is left of today's expedition, it becomes the one gold button.
+  const buildNext=expeditionToday().learn&&!expeditionToday().build&&!['siege','readiness','placement'].includes(qz.mode);
   $('results-body').innerHTML=`
     <div class="big-em">${resultVisual}</div>
     <h2>${headline}</h2>
     <div class="sub">${sub}</div>
     ${starLine}
+    ${expeditionStrip()}
     <div class="result-next">
-      <button class="btn gold" onclick="${next.primary.action}">${next.primary.label}</button>
+      ${buildNext?'<button class="btn gold" data-expedition="build" onclick="visitCamp()">Build in Willowbrook · last step for today</button>':''}
+      <button class="btn ${buildNext?'result-alt':'gold'}" onclick="${next.primary.action}">${next.primary.label}</button>
       ${next.secondary?`<button class="btn result-alt" onclick="${next.secondary.action}">${next.secondary.label}</button>`:''}
     </div>
     <p class="result-summary">${summary}</p>
@@ -2679,6 +2713,7 @@ function finishQuiz(failed=false){
     <p class="result-save-note">Your progress is saved. Map stars are permanent realm milestones.</p>`;
   lastConfig._repeat=true;
   showScreen('screen-results');
+  cheerExpedition();
   saveState();
 }
 /* Supplies realm names and progress to the pure Rounds.nextSteps rule. */
@@ -2957,7 +2992,7 @@ function getWeakFacts(){
     .sort((a,b)=>reviewPriority(b)-reviewPriority(a)).map(([k])=>k);
 }
 function dayOffers(){const today=dateKey();if(state.journey.dayOffers?.day!==today)state.journey.dayOffers={day:today,review:false,trail:false};return state.journey.dayOffers;}
-function skipDayOffer(){const kind=$('continue-skip').dataset.offer;if(kind==='review'||kind==='trail'){dayOffers()[kind]=true;saveState();renderMap();}}
+function skipDayOffer(){const kind=$('continue-skip').dataset.offer;if(kind==='review'||kind==='trail'){dayOffers()[kind]=true;if(kind==='review')markExpedition('skipRemember');saveState();renderMap();}else if(kind==='build'){markExpedition('keepLearning');saveState();renderMap();}}
 /* A four-fact warm-up from the spaced-review schedule. */
 function startWarmup(){
   dayOffers().review=true;
@@ -3184,6 +3219,8 @@ function renderParent(){
       <div class="pref-note">No confetti, no bouncing, no twinkling stars. Everything still works — it just holds still.</div>
 
       <div class="toggle-row"><span class="lbl">${icon('volume')} Reward sounds</span>${switchButton('Reward sounds',st.sound,"toggleSetting('sound')")}</div>
+      <div class="toggle-row"><span class="lbl">${icon('volume')} Read aloud</span>${switchButton('Read aloud',st.narrate,"toggleSetting('narrate')")}</div>
+      <div class="pref-note">On: lesson prompts, word problems and hints are spoken as they appear, using this device’s own voice. Off: nothing is spoken until the speaker button is tapped.${window.Narrator&&Narrator.supported()?'':' This browser has no voice, so the speaker buttons are hidden.'}</div>
       <div class="toggle-row"><span class="lbl">${icon('keyboard')} Key clicks</span>${switchButton('Key clicks',st.clicks,"toggleSetting('clicks')")}</div>
       <div class="toggle-row"><span class="lbl">${icon('camp')} Camp ambience</span>${switchButton('Camp ambience',st.ambience,"toggleSetting('ambience')")}</div>
       <div class="pref-note">Camp ambience is optional, quiet, and pauses when the app is hidden. Calm mode always turns it off.</div>
@@ -3748,6 +3785,18 @@ function resetCampEditor(){
   campCamera={left:null,top:null};stopCampAutoPan();clearTimeout(window._campCameraSave);
   flushProfileSave();
 }
+/* Today's guardian order: an exact garden bed to build in Willowbrook, from a fact the child is still learning.
+   A brand-new explorer's first order is Poof's little 2 × 3 garden, before any lesson. */
+function campRequest(){
+  const day=dateKey(),n=Math.floor(Date.now()/864e5);
+  const started=REALM_ORDER.some(f=>state.realms[f].trial||state.realms[f].conquered||state.journey.lessons[f]?.completed);
+  if(!started)return state.journey.firstGarden?null:{family:2,each:3,day,name:REALMS[0].petName.split(' ')[0],first:true};
+  const pool=REALM_ORDER.filter(f=>state.realms[f].conquered||state.journey.lessons[f]?.completed);if(!pool.length)return null;
+  const cur=currentFamily(),f=pool.includes(cur)&&cur>=2?cur:pool[(n+5)%pool.length],name=REALMS[f].petName.split(' ')[0];
+  if(f<2)return {family:f,day,name};
+  const all=[2,3,4,5,6],need=all.filter(b=>factRating(f,b)<4),from=need.length?need:all;
+  return {family:f,each:from[n%from.length],day,name};
+}
 function enterCampV2(){
   if(campV2Session)return;
   const host=$('screen-camp-v2');
@@ -3763,6 +3812,7 @@ function enterCampV2(){
     campNotice=names?'Willowbrook changed a little, so some things went back into your backpack: '+names+'.':'Your camp view was reset so you can find your way around again.';}
   state.campV2=CampV2.syncProgress(state.campV2,campMasteredCount(),isCampTester());
   migrateToWillowbrook();
+  markExpedition('build');if(expeditionView().cheer){markExpedition('cheered');if(!campNotice)campNotice='Today’s expedition is complete! Build for as long as you like.';}
   const owner=activeProfileId;
   try{
   campV2Session=CampV2.mount(host,{profileId:owner,currentProfileId:()=>activeProfileId,
@@ -3778,7 +3828,7 @@ function enterCampV2(){
     onCompanion:(a,b)=>{showScreen('screen-monsters');openMonsterCard(a,b);},
     tester:isCampTester(),reviewQuestions:campReviewQuestions,onReview:recordCampReview,
     // One guardian from the grove makes a request each day, shaped by its own family.
-    request:(()=>{const g=REALM_ORDER.filter(f=>state.realms[f].conquered);if(!g.length)return null;const f=g[(Math.floor(Date.now()/864e5)+5)%g.length];return {family:f,day:dateKey(),name:REALMS[f].petName};})(),
+    request:campRequest(),onFirstGarden:()=>{state.journey.firstGarden=true;state.journey.onboardingDone=true;saveState();beginLesson(0);},
     // The camp shares the adventure map's season.
     season:window.ChartPaint?ChartPaint.seasonFor(new Date()):'summer',
     avatar:profileAvatar(),ownerName:(profileById()&&profileById().name)||'',explorerIndex:profileById()?.avatar??0,reducedMotion:()=>state.settings.calm||prefersReducedMotion(),

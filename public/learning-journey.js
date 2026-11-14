@@ -44,6 +44,7 @@
     j.lastItems=Object.fromEntries(Object.entries(j.lastItems&&typeof j.lastItems==='object'&&!Array.isArray(j.lastItems)?j.lastItems:{}).filter(([f,v])=>/^([0-9]|1[0-2])$/.test(f)&&Array.isArray(v)).map(([f,v])=>[f,v.filter(b=>Number.isInteger(b)&&b>=0&&b<=12).slice(0,6)]));
     if(j.current)j.current.groups=Math.max(0,Math.min(12,Math.floor(Number(j.current.groups)||0)));
     if(j.current?.chapter){const c=j.current.chapter;j.current.chapter={v:1,step:Math.max(0,Math.min(3,Number.isInteger(c.step)?c.step:0)),groups:Math.max(0,Math.min(12,Number.isInteger(c.groups)?c.groups:0))};}
+    if(j.today&&(typeof j.today!=='object'||Array.isArray(j.today)||!/^\d{4}-\d{2}-\d{2}$/.test(j.today.day)))j.today=null;
     if(j.resume&&!validResume(j.resume))j.resume=null;
     return j;
   }

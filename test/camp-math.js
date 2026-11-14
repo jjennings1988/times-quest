@@ -58,7 +58,7 @@ const bed=(s,type,x,y,rows,cols,skip=null)=>{for(let dy=0;dy<rows;dy++)for(let d
 // The screens and the scene.
 {const root=path.join(__dirname,'../public'),v2=fs.readFileSync(path.join(root,'camp-v2.js'),'utf8'),scene=fs.readFileSync(path.join(root,'camp-v2-scene.js'),'utf8'),html=fs.readFileSync(path.join(root,'index.html'),'utf8');
   check('finishing a bed asks to count it, and a miss shows the rows to skip-count without giving the total',/function checkPatterns/.test(v2)&&/YOUR GARDEN IS AN ARRAY/.test(v2)&&/r===p\.rows-1\?'\?'/.test(v2));
-  check('orders show the crates, and the Journal shows the guardian request',/cv2-crate/.test(v2)&&/TODAY’S GUARDIAN REQUEST/.test(v2)&&/request:\(\(\)=>\{const g=REALM_ORDER\.filter\(f=>state\.realms\[f\]\.conquered\)/.test(html));
+  check('orders show the crates, and the Journal shows the guardian request',/cv2-crate/.test(v2)&&/TODAY’S GUARDIAN REQUEST/.test(v2)&&/request:campRequest\(\)/.test(html)&&/function campRequest\(\)/.test(html));
   check('counted beds bloom and carry a signpost of their fact',/plot-bloom/.test(scene)&&/const factSign=p=>board/.test(scene)&&/save\.solved\|\|\[\]/.test(scene));
   check('the arrival card can be closed',/data-action="arrivals-ok" aria-label="Close"/.test(v2));}
 
