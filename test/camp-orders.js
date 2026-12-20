@@ -26,9 +26,13 @@ async function main(){
     check('the sixth row completes a 6 × 4 array, and the child is asked to count it',C.orderRows(s)===6&&C.requestMet(s,6,4)&&/How many is that/.test(last.message)&&C.patterns(s).some(p=>p.rows===6&&p.cols===4));
     check('no more rows can be added',!C.command(s,{kind:'order-row'}).ok);
     const key=C.patterns(s).find(p=>p.rows===6&&p.cols===4).key,solved=run(s,{kind:'solve-pattern',key,answer:24,day:N});
-    check('counting it records the fact 6 × 4 as answered on their own',solved.reviewEvent.a===6&&solved.reviewEvent.b===4&&solved.reviewEvent.correct&&solved.reviewEvent.firstTry);
+    check('counting it records the fact 6 × 4 with the array visible',solved.reviewEvent.modeled&&solved.reviewEvent.a===6&&solved.reviewEvent.b===4&&solved.reviewEvent.correct&&solved.reviewEvent.firstTry);
     const g=solved.save.gems,claimed=run(solved.save,{kind:'claim-request',family:6,each:4,day:DAY}).save;
     check('delivering pays 10 gems once and closes the order',claimed.gems===g+10&&claimed.order===null&&!C.command(claimed,{kind:'claim-request',family:6,each:4,day:DAY}).ok&&C.validSave(claimed));
+    const harvest=run(claimed,{kind:'harvest',key,day:N+1}).save;
+    const packed=run(harvest,{kind:'pack-bed',key,day:N+1}).save;
+    check('packing a harvest keeps the album and frees all 24 places',packed.inventory.plot===harvest.inventory.plot+24&&packed.objects.length===harvest.objects.length-24&&packed.gems===harvest.gems&&packed.factsBuilt.includes('plot:4x6')&&C.validSave(packed));
+    check('a full backpack of placed items blocks an unfinishable order',!C.orderSpot({...s0,objects:Array(239)},2,2));
     check('a bed of the wrong shape does not fill the order',!C.requestMet(s,6,5)&&!C.requestMet(s,4,3)&&C.requestMet(s,4,6));
     check('a second order never joins the first bed',(()=>{const t=run(claimed,{kind:'order-start',family:3,each:5,day:'2026-11-15'}).save,p=t.order;let touch=false;for(const q of t.objects.filter(q=>q.type==='plot'))if(q.x>=p.x-1&&q.x<=p.x+5&&q.y>=p.y-1&&q.y<=p.y+3)touch=true;return !touch;})());
     check('a half-planted order survives leaving and returning',C.validSave(run(run(s0,{kind:'order-start',family:6,each:4,day:DAY}).save,{kind:'order-row'}).save));
@@ -85,6 +89,10 @@ async function main(){
     click('order-count');
     host().querySelector('#camp-pattern-answer').value='36';click('solve-pattern');
     check('building and counting 6 × 6 delivers it and records the fact',ev('state.campV2.requestsDone.length')===1&&ev('state.facts[fkey(6,6)].c')>=1&&host().querySelector('.cv2-announcement').textContent.includes('6 × 6 = 36'));
+    ev('showScreen("screen-map");state=allAccessState();migrateState();visitBeacon()');
+    check('the beacon view takes priority over kit news',host().querySelector('.cv2-announcement').textContent.includes('beacon')&&!host().querySelector('[data-action="arrivals-see"]'));
+    click('journal');click('lanterns');host().querySelector('[data-light="bridge"]').click();
+    check('a new build works right after visiting the summit beacon',ev("state.campV2.lanternSite==='bridge'&&CampV2.validSave(state.campV2)"));
     check('no runtime errors',errors.length===0);
   }finally{dom.window.close();}
   console.log(`${count} guardian order checks passed`);

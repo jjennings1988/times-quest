@@ -34,7 +34,14 @@ async function main(){
     w.startBoss(9);const max=ev('quiz.battle.maxHP');
     for(const [fraction,count] of [[0,0],[1/3,1],[2/3,2],[1,3]]){ev(`quiz.battle.hp=quiz.battle.maxHP*(1-${fraction})`);w.updateBossBattleUI();check(`restoration ${count}: single forward progress agrees with art`,$('battle-health-title').textContent===`${count} of 3 stages restored`&&Math.abs(parseFloat($('battle-hp').style.width)-fraction*100)<1e-6&&Math.abs(Number($('battle-hp').parentElement.getAttribute('aria-valuenow'))-max*fraction)<1e-6);}
     ev('quiz.battle.hp=quiz.battle.maxHP;quiz.idx=2');w.nextQ();check('missing task has one prompt and an optional group model',$('encounter-task').querySelectorAll('.encounter-prompt').length===1&&!!$('encounter-task').querySelector('details')&&$('q-count').textContent.includes('Sensei'));
-    ev('quiz.idx=1');w.nextQ();w.chooseEncounterSplit(5,4);check('strategy support does not reveal final answer or earn evidence',ev('quiz.queue[1].strategyUsed')&&!ev('quiz.queue[1].assisted')&&$('encounter-model').textContent.includes(`5 × ${ev('quiz.queue[1].b')}`));
+    ev('quiz.idx=0');w.nextQ();
+    check('Sensei starts with ten full racks', $('encounter-task').querySelectorAll('[data-rack]').length===10&&$('encounter-task').querySelectorAll('[data-rack] svg').length===40);
+    w.moveLanternRack(2);
+    check('one whole rack moves without revealing the answer',ev('quiz.queue[0].strategyUsed&&!quiz.queue[0].assisted')&&$('encounter-model').textContent.includes('40 − 4 = ?')&&$('encounter-model').querySelectorAll('svg').length===36);
+    ev('quiz=null;resumeRound()');
+    check('the chosen rack is saved',ev('quiz.queue[0].rack')===2&&!!$('encounter-task').querySelector('[data-rack="2"][aria-pressed="true"]'));
+    ev('quiz.idx=1');w.nextQ();
+    check('transfer uses a different fact without the model',ev('quiz.queue[1].text')==='9 × 7'&&!$('encounter-model'));
     w.startPractice(9);check('ordinary practice restores its own layout',!$('screen-quiz').classList.contains('guardian-active'));
     ev('quiz=null;state.realms[9].trial=false');w.beginLesson(9);const learningBefore=ev('JSON.stringify(state.facts)');
     w.startGuardianTry();check('pilot cannot skip into independent questions',ev('quiz')===null);

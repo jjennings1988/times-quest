@@ -55,8 +55,8 @@ function warmSquarestoneScene(){
   SquarestoneScene.assets.forEach(src=>{const image=new Image();image.decoding='async';image.src=src;});
   if(navigator.serviceWorker)navigator.serviceWorker.ready.then(reg=>reg.active?.postMessage({type:'WARM_REALM',family:4})).catch(()=>{});
 }
-function squarestoneStory(){
+function squarestoneStory(next){
   const view=SquarestoneScene.view({...state.realms[4],stars:realmStars(4).stars});
-  const action=view.index===4?['Explore my next destination','doContinue()']:view.index===3?['Earn the celebration banners','startFactTrail(4)']:view.index>=1?['Help Boulder restore the tower','startBoss(4)']:['Discover with Boulder','startLearn(4)'];
+  const action=storyAction(4,next);
   return `<div class="ss-story"><span>YOUR WORK CHANGES THIS PLACE</span><p>${view.description}</p><button class="btn gold ss-story-action" onclick="${action[1]}">${action[0]} <span aria-hidden="true">→</span></button></div>`;
 }

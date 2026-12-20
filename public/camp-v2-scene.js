@@ -203,7 +203,7 @@ export function createScene(canvas, {catalog, footprint, sources, world, avatar,
   /* The child's name on their home's sign, drawn once into a small texture. */
   const nameLabelGeometry=new THREE.PlaneGeometry(.96,.34);let nameLabelMat=null;
   function nameLabelMaterial(){if(nameLabelMat)return nameLabelMat;const c=document.createElement('canvas');c.width=256;c.height=96;const x=c.getContext('2d');const text=String(ownerName).slice(0,14);let size=54;x.font=`800 ${size}px system-ui,sans-serif`;while(x.measureText(text).width>232&&size>22){size-=2;x.font=`800 ${size}px system-ui,sans-serif`;}x.fillStyle='#3b2610';x.textAlign='center';x.textBaseline='middle';x.fillText(text,128,50);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;nameLabelMat=new THREE.MeshBasicMaterial({map:t,transparent:true,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});return nameLabelMat;}
-  function addNameLabel(g,o){if(!ownerName||!['lodge','stonehome','keep'].includes(o.type))return;g.updateMatrixWorld(true);g.traverse(m=>{if(m.userData.nameBoard){const label=new THREE.Mesh(nameLabelGeometry,nameLabelMaterial());label.position.copy(m.localToWorld(new THREE.Vector3(0,0,1.8)));label.renderOrder=2;label.rotation.y=g.rotation.y;objects.add(label);}});}
+  function addNameLabel(g,o){if(!ownerName||!['lodge','stonehome','keep'].includes(o.type))return;g.updateMatrixWorld(true);g.traverse(m=>{if(m.userData.nameBoard){const label=new THREE.Mesh(nameLabelGeometry,nameLabelMaterial());label.position.copy(m.localToWorld(new THREE.Vector3(0,0,1.8)));label.userData.privateLabel=true;label.renderOrder=2;label.rotation.y=g.rotation.y;objects.add(label);}});}
   function homeModel(type,roofColor){
     const g=new THREE.Group();groundShade(g,0,.2,4.4,4.2);
     if(type==='lodge'){ // two storeys, wide porch, stone chimney
@@ -383,12 +383,50 @@ export function createScene(canvas, {catalog, footprint, sources, world, avatar,
   }
   function locate(g,o){const f=footprint(o.type,o.r);g.position.set(o.x+f.w/2,world.groundHeight(o.x+f.w/2,o.y+f.h/2),o.y+f.h/2);if(!g.userData.connected)g.rotation.y-= (o.r||0)*Math.PI/2;g.userData.id=o.id;return g;}
   const pickMaterial=new THREE.MeshBasicMaterial({visible:false});extraMaterials.add(pickMaterial);
-  function sync(save){currentSave=save;syncForest(save);syncLand(save);const key=JSON.stringify([save.objects,save.construction,save.solved||[],save.campName||'',save.beds||{},save.collected||{},today]);if(key!==lastObjects){
+  function buildLanternArch(parent,site){
+    const arch=new THREE.Group();
+    arch.position.set(site.x,world.walkHeight(site.x,site.z),site.z);
+    arch.rotation.y=site.angle;
+    parent.add(arch);
+    for(const sign of [-1,1]){
+      const x=sign*1.56;
+      box(arch,'#70402c',x,1.39,0,.17,2.78,.17);
+      box(arch,'#a59575',x,.23,0,.36,.46,.36);
+      box(arch,'#d99b49',x,2.39,0,.26,.14,.26);
+      box(arch,'#803c2b',x*.88,2.43,0,.095,.65,.12).rotation.z=-sign*.72;
+      piece(arch,coneG,'#38665c',x,3.09,0,.34,.32,.33);
+      piece(arch,sphereG,windowGlass(),x,3.27,0,.075,.09,.075);
+    }
+    box(arch,'#893e2b',0,2.8,0,3.96,.19,.29);
+    box(arch,'#37534c',0,2.95,0,4.14,.13,.46);
+    box(arch,'#eda64d',0,2.69,0,3.92,.045,.29);
+    for(const x of [-.99,-.33,.33,.99]){
+      const y=Math.abs(x)>.5?2.18:2.04;
+      box(arch,'#653721',x,(2.75+y)/2,0,.04,2.75-y,.04);
+      piece(arch,sphereG,mat('#ff9f38',true),x,y,0,.265,.33,.265);
+      for(const side of [-1,1]){
+        piece(arch,cylinderG,'#8a3925',x,y+.29*side,0,.17,.085,.17);
+        piece(arch,cylinderG,windowGlass(),x,y+.12*side,0,.254,.045,.254);
+      }
+      box(arch,'#b84628',x,y-.44,0,.06,.23,.06);
+    }
+  }
+  function sync(save){currentSave=save;syncForest(save);syncLand(save);const key=JSON.stringify([save.objects,save.lanternSite,save.summitBeacon,save.construction,save.solved||[],save.campName||'',save.beds||{},save.collected||{},today]);if(key!==lastObjects){
     releaseBatch(objects);objects.clear();objectMap.clear();flames=[];gates=[];const staticPieces=new THREE.Group(),chimneys=[];
     signTextures.splice(0).forEach(t=>t.dispose());const counted=patterns?patterns(save).filter(p=>(save.solved||[]).includes(p.key)):[],bloom=new Set();for(const p of counted)for(let dx=0;dx<p.cols;dx++)for(let dy=0;dy<p.rows;dy++)bloom.add((p.x+dx)+','+(p.y+dy));
+    if(save.summitBeacon){
+      const beacon=new THREE.Group();beacon.position.set(-5,world.groundHeight(-5,.65),.65);
+      staticPieces.add(beacon);
+      for(let i=0;i<6;i++)piece(beacon,cylinderG,i%2?'#886c5c':'#dcac59',0,.2+i*.36,0,.55-i*.046,.37,.55-i*.046);
+      piece(beacon,cylinderG,'#3d625f',0,2.24,0,.6,.18,.6);
+      piece(beacon,rockG,windowGlass(),0,2.8,0,.43,.82,.43);
+      for(let i=0;i<13;i++){const a=i*Math.PI*2/13;piece(beacon,sphereG,windowGlass(),Math.sin(a)*.76,2.65,Math.cos(a)*.76,.065,.095,.065);}
+    }
+    if(save.lanternSite)buildLanternArch(staticPieces,content.lanternSites[save.lanternSite]);
     for(const p of counted)objects.add(factSign(p));
     flutter.clear();counted.filter(p=>p.type==='plot').forEach((p,i)=>{for(let k=0;k<2;k++){const b=butterfly(BLOOMS[(i+k)%BLOOMS.length]);b.userData={cx:p.x+p.cols/2,cz:p.y+p.rows/2,r:Math.max(.8,Math.min(p.cols,p.rows)*.45),ph:i*2.3+k*3.1};flutter.add(b);}});
-    objects.add(board(save.campName||'Willowbrook Camp',12.4,7.2,{w:384,font:40,scale:1.35,height:1.55}));
+    const sign=board(save.campName||'Willowbrook Camp',12.4,7.2,{w:384,font:40,scale:1.35,height:1.55});
+    sign.userData.privateLabel=true;objects.add(sign);
     const ripe=new Set();if(today!==null)for(const p of counted)if(p.type==='plot'&&today-((save.beds||{})[p.key]??-1)>=1)for(let dx=0;dx<p.cols;dx++)for(let dy=0;dy<p.rows;dy++)ripe.add((p.x+dx)+','+(p.y+dy));
     const readyNow=o=>today!==null&&catalog[o.type]?.daily&&((save.collected||{})[o.id]??-1)<today;
     critterHomes=save.objects.filter(o=>o.type==='critterhome').sort((a,b)=>a.id.localeCompare(b.id,undefined,{numeric:true}));moveIn(critterHomes);critterHomes.forEach((o,i)=>{if(i<5&&friends[i])objects.add(board(friends[i].name,o.x+.5,o.y+.9,{w:256,font:44,scale:.85,height:1.3}));});
@@ -467,10 +505,30 @@ export function createScene(canvas, {catalog, footprint, sources, world, avatar,
   function syncWorn(worn){const key=JSON.stringify(worn||{});if(key===wornKey)return;wornKey=key;while(wornGroup.children.length)wornGroup.remove(wornGroup.children[0]);
     for(const [k,n] of Object.entries(worn||{})){if(n<3)continue;const [x,y]=k.split(',').map(Number),m=new THREE.Mesh(wornG,wornMats[Math.min(4,Math.floor((n-3)/2))]);m.position.set(x+.5,world.walkHeight(x+.5,y+.5)+.075,y+.5);m.rotation.y=(x*7+y*13)%6;m.scale.set(1,1,.82);m.renderOrder=1;m.receiveShadow=true;wornGroup.add(m);}}
   let lastRender=null,warmed=false;
+  // A visitor on the public path, independent of building slots and pathfinding.
+  const trailVisitor=new THREE.Group();scene.add(trailVisitor);
+  let visitorSite=null,visitStart=0;
+  function visitLights(save,time,calm){
+    if(visitorSite!==save.lanternSite){
+      visitorSite=save.lanternSite;visitStart=time;trailVisitor.clear();
+      const site=content.lanternSites[visitorSite];
+      if(site){
+        const original=villagers.children[content.villagers.findIndex(v=>v.name===site.visitor)];
+        const guest=original.clone();guest.position.set(0,0,0);guest.rotation.y=-Math.PI/2;trailVisitor.add(guest);
+      }
+    }
+    if(!visitorSite)return;
+    const site=content.lanternSites[visitorSite],t=calm?1:Math.min(1,(time-visitStart)/3400);
+    const x=site.x+2.6-3.65*t,z=site.z+.22;
+    trailVisitor.position.set(x,world.walkHeight(x,z)+(calm||t===1?0:.045*Math.abs(Math.sin(time*.009))),z);
+    trailVisitor.rotation.y=-(Math.max(0,t-.8)*6);
+  }
   function render(state,time){if(disposed||renderer.getContext().isContextLost())return;lastRender=[state,time];const {save,explorer,pet,heading,walking,seated,preview,selected,mode,calm,activity,building}=state;sync(save);syncWorn(save.worn);
     // Compile every material once while the camp opens, so hopping to the village never stalls on a blank frame.
     if(!warmed){warmed=true;try{renderer.compile(scene,camera);}catch{}}updateCamera(state.camera);worldDetails.update(time,calm,skyNow(save));
+    worldDetails.millRace(save.millStyle,time,calm);
     const sky=skyNow(save);if(wasNight!==sky){wasNight=sky;const k=SKIES[sky];scene.background.set(k.bg);scene.fog.color.copy(scene.background);ambient.intensity=k.ai;ambient.color.set(k.amb);sun.intensity=k.si;sun.color.set(k.sun);windowGlass().emissiveIntensity=k.glow;renderer.shadowMap.needsUpdate=true;}
+    visitLights(save,time,calm);
     animateLiving(time,calm,sky);animateLife(time,Math.min(80,Math.max(0,time-(lastTime||time))),calm,save,sky==='night');
     {const night=skyNow(save)==='night';villagers.visible=!night;townResidents.forEach(g=>g.visible=!night);}
     villagers.children.forEach((g,i)=>{g.rotation.y=calm?0:Math.sin(time*.0006+i*1.7)*.6;});
@@ -500,7 +558,14 @@ export function createScene(canvas, {catalog, footprint, sources, world, avatar,
   }
   const ink=createInk(THREE,renderer);
   // A postcard: draw one frame and hand back the picture.
-  function snapshot(){if(!lastRender||disposed)return '';render(...lastRender);try{return canvas.toDataURL('image/jpeg',.9);}catch{return '';}}
+  function snapshot(){
+    if(!lastRender||disposed)return '';
+    const labels=objects.children.filter(o=>o.userData.privateLabel&&o.visible);
+    labels.forEach(o=>o.visible=false);
+    try{render(...lastRender);return canvas.toDataURL('image/jpeg',.9);}
+    catch{return '';}
+    finally{labels.forEach(o=>o.visible=true);render(...lastRender);}
+  }
   function lost(event){event.preventDefault();onContextLost?.();}
   function restored(){renderer.shadowMap.needsUpdate=true;onContextRestored?.();}
   canvas.addEventListener('webglcontextlost',lost);canvas.addEventListener('webglcontextrestored',restored);

@@ -14,8 +14,8 @@
     const cont={action:'doContinue()',label:'Continue adventure'},fam=ctx.fam,pet=ctx.pet||'your guardian';
     if(ctx.outcome)return {primary:{action:ctx.outcome.action,label:ctx.outcome.label},secondary:ctx.outcome.secondary||null};
     if(ctx.mode==='boss'&&!ctx.passed)return {primary:{action:`startBoss(${fam})`,label:`Try again with ${pet} · new facts`},secondary:{action:`startLearn(${fam})`,label:'Explore the strategy again'}};
-    if(ctx.mode==='boss')return {primary:ctx.upcoming?{action:'doContinue()',label:`Continue to ${ctx.upcoming.name}`}:cont,
-      secondary:ctx.stars<3?{action:`startFactTrail(${fam})`,label:`Stay: ×${fam} Fact Trail · ${13-ctx.trailCount} left`}:null};
+    if(ctx.mode==='boss')return {primary:ctx.upcoming?{action:`visitUnlockedRealm(${ctx.upcoming.family})`,label:`Continue to ${ctx.upcoming.name}`}:cont,
+      secondary:ctx.stars<3?{action:`startFactTrail(${fam})`,label:`Earn star 3 · ×${fam} Fact Trail · ${13-ctx.trailCount} left`}:null};
     if(ctx.mode==='trial'&&ctx.passed)return {primary:{action:`startBoss(${fam})`,label:`Help ${pet}`},secondary:null};
     if(ctx.mode==='trial')return {primary:{action:`startTrial(${fam})`,label:'Try a new Realm Challenge'},secondary:{action:`startPractice(${fam})`,label:'Practise first'}};
     if(ctx.mode==='fact-trail'&&fam!==null&&ctx.stars<3)return {primary:{action:`startFactTrail(${fam})`,label:`Continue my Fact Trail · ${Math.min(5,ctx.trailRemaining)} facts`},secondary:cont};
@@ -24,7 +24,8 @@
     return {primary:cont,secondary:null};
   }
   function summary(qz,starGems=0){
-    return [qz.gems?`💎 +${qz.gems} gems`:'',starGems?`⭐ +${starGems} star gems`:'',`✅ ${qz.passCorrect} on your own`,qz.recovered?`💡 ${qz.recovered} with help`:'',qz.reviewAdded?`↻ ${qz.reviewCompleted} later review${qz.reviewCompleted===1?'':'s'}`:''].filter(Boolean).join(' · ');
+    const models=(qz.queue||[]).filter(q=>q.strategyUsed&&q.independentOk===true).length;
+    return [qz.gems?`💎 +${qz.gems} gems`:'',starGems?`⭐ +${starGems} star gems`:'',`✅ ${qz.passCorrect-models} on your own`,models?`🏮 ${models} with a model`:'',qz.recovered?`💡 ${qz.recovered} with help`:'',qz.reviewAdded?`↻ ${qz.reviewCompleted} later review${qz.reviewCompleted===1?'':'s'}`:''].filter(Boolean).join(' · ');
   }
   const api={passed,accuracy,nextSteps,summary};
   root.Rounds=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;

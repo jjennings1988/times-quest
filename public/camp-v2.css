@@ -46,7 +46,6 @@
 @media(max-width:600px){.cv2-brand h1{font-size:19px}.cv2-brand small{letter-spacing:1px;font-size:8px}.cv2-header{gap:8px;left:12px;right:12px}.cv2-purse{padding:8px}.cv2-purse strong{font-size:14px}.cv2-card{padding:13px;border-radius:20px}.cv2-card h2{font-size:19px}.cv2-catalogue{grid-template-columns:repeat(3,minmax(0,1fr))}.cv2-tray{max-height:48dvh}.cv2-actions button{font-size:12px;padding:8px}.cv2-overlay{left:10px;right:10px}.cv2-idle{font-size:11px}.cv2-idle>span{max-width:220px}}
 @media(max-height:550px){.cv2-switch{top:12px;left:58%}.cv2-hint{top:78px}.cv2-camera{top:75px}.cv2-tray{max-height:68dvh}.cv2-overlay{left:14px;right:auto;bottom:95px;width:45%}.cv2-announcement{top:110px}.cv2-card-heading .cv2-thumb{display:none}.cv2-nudges{margin-top:4px}.cv2-actions{margin-top:5px}}
 @media(prefers-reduced-motion:reduce){.cv2-shell *{transition:none!important;animation:none!important}}
-
 .cv2-brush{max-width:430px}.cv2-brush h2{font-size:19px}.cv2-brush .cv2-nudges{margin-top:7px}.cv2-brush .cv2-actions{margin-top:7px}.cv2-destinations{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:12px 0}.cv2-destinations button{text-align:left;background:#e5ead6}.cv2-destinations small{display:block;font-weight:500;margin-top:4px}.cv2-guardian-list{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.cv2-guardian-list button{display:flex;align-items:center;gap:9px;text-align:left}.cv2-guardian-list small{display:block;font-size:10px;margin-top:3px}.cv2-family-medal{flex-shrink:0;display:grid;place-items:center;width:37px;height:37px;border-radius:50%;color:#fff;font-size:15px;border:2px solid #e9d9ad}.cv2-guardian-list button:disabled{opacity:.65}@media(max-width:420px){.cv2-guardian-list{grid-template-columns:1fr}.cv2-brush{padding:11px}.cv2-brush .cv2-nudges button{min-width:44px;padding:5px 9px}}
 
 .cv2-land-shortcut{position:absolute;left:16px;top:142px;display:flex;gap:7px;z-index:5}.cv2-land-shortcut button{min-height:44px;padding:8px 13px;border-radius:14px;border:1px solid #d4d8b3;background:#fff5dbed;color:#294f43;font-weight:800;box-shadow:0 3px 12px #112c3030}.cv2-land-map{margin:14px 0;border:1px solid #9dae93;border-radius:15px;overflow:hidden}.cv2-land-map svg{display:block;width:100%}.cv2-upgrade-path{display:grid;gap:14px;margin:15px 0}.cv2-upgrade-path article{display:flex;gap:13px;padding:12px;background:#e7ebd9;border:1px solid #c5cdb3;border-radius:16px}.cv2-upgrade-path .cv2-thumb{width:100px;height:100px;flex:0 0 100px}.cv2-upgrade-path h3{margin:0}.cv2-upgrade-path button{margin-top:10px}.cv2-welcome{max-width:420px}.cv2-welcome>button{display:block;width:100%;margin-top:9px}.cv2-welcome p{line-height:1.5}.cv2-welcome small{font-size:10px;font-weight:800;letter-spacing:.1em}
@@ -115,3 +114,22 @@
 
 /* Guardian orders: rows still to plant are faint */
 .cv2-array-row.todo i{opacity:.22}.cv2-order p[role=status]{font-weight:800}
+
+.cv2-header .cv2-brand h1{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:540px),(max-height:550px) and (min-width:600px){
+  .cv2-header{grid-template-columns:44px minmax(0,1fr) 44px;gap:5px 9px}
+  .cv2-header>.cv2-profile-portrait{display:none}
+  .cv2-header .cv2-purse{grid-column:1 / -1;display:flex;align-items:center;justify-content:space-between;padding:4px 10px;gap:8px}
+  .cv2-header .cv2-purse small{font-size:11px;text-align:right}
+}
+.cv2-trail-link{width:100%;margin:8px 0;padding:14px}
+.cv2-trail-link small{display:block}
+.cv2-shell .cv2-trail-link,.cv2-shell .cv2-trail{background:linear-gradient(105deg,#103934ed,#163b36e8),url('art/realm/scenes/x9/landscape-v1.webp') center/cover;color:#fff2cd;border:2px solid #edbc68}
+.cv2-shell .cv2-trail h2,.cv2-shell .cv2-trail p,.cv2-shell .cv2-trail small,.cv2-shell .cv2-trail-link small{color:#fff2cd}
+.cv2-shell .cv2-trail p{line-height:1.4;margin:10px 0}
+.cv2-trail .cv2-actions{margin:10px 0}
+.cv2-trail .cv2-actions button{min-height:48px;white-space:normal;line-height:1.25;overflow-wrap:anywhere}
+.cv2-wheel{display:flex;gap:8px;margin:8px 0}
+.cv2-wheel button{flex:1;border-bottom:5px solid #d66b31}
+.cv2-wheel button[data-wheel=tide]{border-color:#3288aa}
+.cv2-wheel button[aria-pressed=true]{background:#23534a;color:#fff6cc;opacity:1}

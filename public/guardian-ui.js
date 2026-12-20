@@ -17,7 +17,7 @@ function startGuardianTry(skip=false){
   const queue=GuardianChapters.questions(fam,{shown,previous});
   (state.journey.lastItems||={})[fam]=queue.map(q=>q.b);
   if(!skip)state.journey.current=null;saveState();
-  lastConfig={fn:retryGuardianTry,args:[fam]};
+  lastConfig=skip?{fn:beginLesson,args:[fam]}:{fn:retryGuardianTry,args:[fam]};
   startQuiz({mode:'lesson',fams:[fam],queue,timed:false,lessonSkip:skip,title:GuardianChapters.chapters[fam].goal});
 }
 /* A retry after the lesson draws four new amounts, never the set just answered. */
@@ -48,6 +48,7 @@ function updateGuardianEncounterProgress(){
   if(quiz?.mode!=='boss'||!quiz.battle)return;
   const b=quiz.battle,fam=quiz.fams[0],done=Math.max(0,Math.min(b.maxHP,b.maxHP-b.hp)),progress=done/b.maxHP,stages=Math.min(3,Math.floor(progress*3+1e-7));
   $('q-count').textContent=`×${fam} · ${REALMS[fam].petName}`;
+  $('screen-quiz').querySelector('.quiz-top').dataset.stages=`${stages}/3 restored`;
   $('battle-health-title').textContent=`${stages} of 3 stages restored`;
   $('battle-hp').style.width=`${progress*100}%`;
   const track=$('battle-hp').parentElement;

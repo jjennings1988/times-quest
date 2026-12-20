@@ -163,6 +163,11 @@
     for(const {open} of cells.values())result[open?'openCells':'futureCells']++;
     return result;
   }
-  root.CampContent={order,milestones,catalog,later,kits,trophySpots,villagers,zones,town,locations,guardianPads,grove,groveFence,roadLines,roadNear,bounds,roads,roadAt,civic,offers,inZone,mask,corner,landGrid};
+  // Trail arches span public roads so no player building or field needs to move.
+  const lanternSites={
+    bridge:{name:'Willow Bridge',x:16.4,z:4.5,angle:Math.PI/2,visitor:'Mara',note:'Now I can carry supplies across the river after sunset.'},
+    garden:{name:'Rosewater Gardens',x:45.5,z:20.3,angle:Math.PI/2,visitor:'Bram',note:'I followed your lights with a basket of warm rolls for the gardeners.'}
+  };
+  root.CampContent={lanternSites,order,milestones,catalog,later,kits,trophySpots,villagers,zones,town,locations,guardianPads,grove,groveFence,roadLines,roadNear,bounds,roads,roadAt,civic,offers,inZone,mask,corner,landGrid};
   if(typeof module!=='undefined'&&module.exports)module.exports=root.CampContent;
 })(typeof window!=='undefined'?window:globalThis);

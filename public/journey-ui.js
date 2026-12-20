@@ -1,13 +1,13 @@
 /* Journey UI adapter. Domain lesson/evidence rules live in learning-journey.js. */
 /* Read aloud: a speaker button for any prompt, and automatic reading when the grown-up setting is on. */
 function sayBtn(text){return window.Narrator?Narrator.button(text):'';}
-function sayAuto(text){if(window.Narrator)Narrator.auto(text,!!state?.settings?.narrate);}
+function sayAuto(text){if(window.Narrator)Narrator.auto(text,!sessionQuiet&&!!state?.settings?.narrate);}
 function makeRoundGrantId(){return 'round-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10);}
 let profileEditing=false;
 const explorerNames=['Ember','River','Aspen','Sky','Rowan','Wren','Sage','Scout','Fern','Robin','Brook','Cedar','Maple','Sunny','Ash','Juniper','Reed','Clover','Willow'];
 function renderExplorerForm(){
   const p=profileById();
-  return `<div class="profile-brand"><h1>${profileEditing?'Your explorer':'Choose your explorer'}</h1><p>You can change your name or explorer later.</p></div><div class="profile-card profile-form on"><label for="profile-name">Climber name</label><input class="profile-name" id="profile-name" maxlength="18" autocomplete="off" placeholder="Your name or nickname" aria-label="Climber name" value="${profileEditing?escapeHtml(p.name):''}"><div class="explorer-preview"><img id="explorer-preview-image" src="${PROFILE_AVATARS[profileDraftAvatar]}" alt="Selected explorer"><div><strong id="explorer-preview-name">${explorerNames[profileDraftAvatar]}</strong><p>Your companion on the map and in every encounter.</p></div></div><button class="more-explorers" onclick="document.querySelectorAll('.avatar-pick button').forEach(b=>b.hidden=false);this.hidden=true">Show all 19 explorers</button><div class="avatar-pick" aria-label="Explorer choices">${PROFILE_AVATARS.map((src,i)=>`<button ${i>=8&&i!==profileDraftAvatar?'hidden':''} class="${i===profileDraftAvatar?'on':''}" onclick="chooseProfileAvatar(${i},this)" aria-label="Choose ${explorerNames[i]}" aria-pressed="${i===profileDraftAvatar}"><img src="${src}" alt=""></button>`).join('')}</div><div class="profile-actions"><button class="btn ghost" onclick="profileEditing=false;renderProfileGate('choose')">Back</button><button class="btn gold" onclick="${profileEditing?'saveExplorerIdentity()':'createProfile()'}">${profileEditing?'Save explorer':'Begin quest'}</button></div></div>`;
+  return `<div class="profile-brand"><h1>${profileEditing?'Your explorer':'Choose your explorer'}</h1><p>You can change your name or explorer later.</p></div><div class="profile-card profile-form on"><label for="profile-name">Climber name</label><input class="profile-name" id="profile-name" maxlength="18" autocomplete="off" placeholder="Your name or nickname" aria-label="Climber name" value="${profileEditing?escapeHtml(p.name):''}"><div class="explorer-preview"><img id="explorer-preview-image" src="${PROFILE_AVATARS[profileDraftAvatar]}" alt="Selected explorer"><div><strong id="explorer-preview-name">${explorerNames[profileDraftAvatar]}</strong><p>Your companion on the map and in every encounter.</p></div></div><button class="more-explorers" onclick="document.querySelectorAll('.avatar-pick button').forEach(b=>b.hidden=false);this.hidden=true">Show all 19 explorers</button><div class="avatar-pick" aria-label="Explorer choices">${PROFILE_AVATARS.map((src,i)=>`<button ${i>=8&&i!==profileDraftAvatar?'hidden':''} class="${i===profileDraftAvatar?'on':''}" onclick="chooseProfileAvatar(${i},this)" aria-label="Choose ${explorerNames[i]}" aria-pressed="${i===profileDraftAvatar}"><img src="${src}" alt=""></button>`).join('')}</div><div class="profile-actions"><button class="btn ghost" onclick="profileEditing=false;profileBook.profiles.length?renderProfileGate('choose'):showTitle()">Back</button><button class="btn gold" onclick="${profileEditing?'saveExplorerIdentity()':'createProfile()'}">${profileEditing?'Save explorer':'Begin quest'}</button></div></div>`;
 }
 function editExplorer(){profileEditing=true;profileDraftAvatar=profileById().avatar;renderProfileGate('create');}
 async function saveExplorerIdentity(){
@@ -25,7 +25,20 @@ function creditLearningRound(qz,extra=0,deferDelivery=false){
   if(!deferDelivery&&state.campV2)deliverCampGrants();
 }
 function checkpointRound(nextIndex=quiz?.idx){if(!quiz)return;state.journey.resume=JSON.parse(JSON.stringify({...quiz,idx:nextIndex,answer:'',locked:false}));}
-function resumeRound(){const saved=state.journey.resume;if(!LearningJourney.validResume(saved)){state.journey.resume=null;saveState();showScreen('screen-map');return;}lastConfig={fn:resumeRound,args:[]};startQuiz({resume:saved,mode:saved.mode,fams:saved.fams,queue:saved.queue});}
+function resumeRound(){
+  const saved=state.journey.resume;
+  if(!LearningJourney.validResume(saved)){state.journey.resume=null;saveState();showScreen('screen-map');return;}
+  const fam=saved.fams[0];
+  const restart={
+    summit:[startSummit],siege:[startCampSiege],boss:[startBoss,fam],trial:[startTrial,fam],
+    'fact-trail':[startFactTrail,fam],placement:[startPlacement],readiness:[startReadiness,fam],
+    lesson:fam===0?[startZeroTry]:[saved.lessonSkip?beginLesson:retryGuardianTry,fam],
+    learn:[startLearn,fam],review:[startDailyReview],
+    practice:saved.title==='Division & Reverse'?[startDivision]:[hallStart,saved.timed?'speed':'practice',saved.fams]
+  };
+  const [fn,...args]=restart[saved.mode];lastConfig={fn,args};
+  startQuiz({resume:saved,mode:saved.mode,fams:saved.fams,queue:saved.queue});
+}
 /* One wallet: state.gems is the only gem balance. Every reward already lands there, and the camp spends it.
    The first time, a camp that kept its own balance merges by taking the larger of the two, never the sum. */
 const CAMP_WELCOME_GEMS=30;
@@ -43,6 +56,7 @@ function createCamp(){
 function deliverCampGrants(){
   if(!state.campV2||!CampV2.validSave(state.campV2))return;
   syncCampWallet();
+  if(state.realms[9]?.conquered&&!state.campV2.lanternEarned)state.campV2={...state.campV2,lanternEarned:true};
   // Round gems are already in the wallet; a finished round still refreshes wood, stone and river trips.
   if(state.journey.pendingGems)state.campV2=CampV2.awardLearning(CampV2.syncProgress(state.campV2,campMasteredCount(),isCampTester()),0);
   else state.campV2=CampV2.syncProgress(state.campV2,campMasteredCount(),isCampTester());
@@ -68,9 +82,12 @@ function deliverCampGrants(){
   if(entries.length>120)state.journey.grants=Object.fromEntries(entries.slice(-120));
 }
 function visitCamp(){showScreen('screen-camp-v2');}
-function finishToday(){
-  flushProfileSave();
-  $('results-body').innerHTML=`<div class="journey-rest">${avatarStr()}<h2>Your expedition is saved</h2><p>Your creatures and buildings will be here when you return. There is nothing to lose by taking a break.</p><button class="btn gold" onclick="visitCamp()">Visit my camp</button><button class="btn ghost" onclick="showScreen('screen-map')">Back to the adventure</button></div>`;
+function saveWarningMarkup(){
+  return '<div class="save-warning" role="alert" hidden><strong>Keep this page open.</strong> This device couldn’t save. Ask a grown-up for a family backup.<button onclick="retrySaving()">Try saving again</button></div>';
+}
+async function finishToday(){
+  await flushProfileSave();
+  $('results-body').innerHTML=`<div class="journey-rest">${avatarStr()}${saveWarningMarkup()}<h2 data-save-success>Your expedition is saved</h2><p data-save-success>Your creatures and buildings will be here when you return. There is nothing to lose by taking a break.</p><button class="btn gold" onclick="visitCamp()">Visit my camp</button><button class="btn ghost" onclick="showScreen('screen-map')">Back to the adventure</button></div>`;
   showScreen('screen-results');
 }
 function startWelcome(){state.journey.current=null;showScreen('screen-journey');}
@@ -131,7 +148,7 @@ function finishJourneyRound(qz,passed){
   if(qz.mode==='lesson'){
     const old=state.journey.lessons[fam],strong=qz.passCorrect>=3;
     // A skipped lesson only counts when the child showed the strategy on their own.
-    if(qz.lessonSkip&&!strong){return {headline:'Let’s explore it together',sub:`${REALMS[fam].petName} has a quick model to show you. Your answers are saved.`,action:`resumeLesson()`,label:`Explore with ${REALMS[fam].petName}`};}
+    if(qz.lessonSkip&&!strong){return {headline:'Let’s explore it together',sub:`${REALMS[fam].petName} has a quick model to show you.`,action:`resumeLesson()`,label:`Explore with ${REALMS[fam].petName}`};}
     if(qz.lessonSkip)state.journey.current=null;
     state.journey.lessons[fam]={completed:true,day:dateKey(),independent:qz.passCorrect,total:qz.baseTotal};
     if(!old?.completed){state.gems+=12;qz.gems+=12;}
@@ -160,9 +177,9 @@ function showQuestionHelp(){
   const q=quiz.queue[quiz.idx];q.assisted=true;delete q.lastGiven;q.restoreSupport=true;quiz.locked=true;cancelAnimationFrame(qTimerRAF);checkpointRound();saveState();showHint(q);
 }
 function renderQuestionContext(q){
-  const fam=quiz.fams.length===1?quiz.fams[0]:q.a;
+  const fam=quiz.mode==='summit'?12:quiz.fams.length===1?quiz.fams[0]:q.a;
   // Word problems are read aloud; a bare fact gets a speaker button only.
-  const wordy=!!q.prompt&&['lesson','boss'].includes(quiz.mode),spoken=(q.prompt?q.prompt+' ':'')+q.text;
+  const wordy=!!q.prompt&&['lesson','boss','summit'].includes(quiz.mode),spoken=(q.prompt?q.prompt+' ':'')+q.text;
   $('question-context').innerHTML=`${realmCharacter(fam)}<div><strong>${escapeHtml(quiz.title)}</strong><p>${escapeHtml(q.prompt||`Take your time. ${REALMS[fam].petName} can help you think.`)}${sayBtn(spoken)}</p></div>`;
   if(wordy)sayAuto(q.prompt);
   if(quiz.mode==='fact-trail')$('question-context').querySelector('div').insertAdjacentHTML('beforeend',`<strong class="trail-quiz-progress">${factTrailProgress(fam).count}/13 checked for star 3</strong>`);
@@ -177,25 +194,38 @@ function renderQuestionContext(q){
   if(companion){const [a,b]=companion.split('*').map(Number),friend=monsterIdentity(a,b);$('question-context').insertAdjacentHTML('beforeend',`<button class="lesson-companion" aria-label="Visit ${escapeHtml(friend.name)} in your Field Guide" onclick="openMonsterCard(${a},${b})">${monsterVisual(a,b)}</button>`);}
 }
 function encounterQuestions(fam,count){
-  const values=LearningItems.shuffle([2,3,4,5,6,7,8,9,10,11,12,1]);
+  const amounts=[2,3,4,5,6,7,8,9,10,11,12,1];
+  const values=fam===9?[4,7,...LearningItems.shuffle(amounts.filter(n=>n!==4&&n!==7))]:LearningItems.shuffle(amounts);
   const unit=GuardianChapters.chapters[fam]?.unit||'supplies';
   return Array.from({length:count},(_,i)=>{
-    const b=values[i%values.length],kind=['build','split','missing'][i%3];
+    const b=values[i%values.length],kind=[ 'build',fam>1?'split':'build','missing'][i%3];
+    if(fam===9&&i<2)return lanternProblem(b,i===1);
+    if(fam===9&&kind==='split')return {...lanternProblem(b),prompt:`Try ten groups minus one. How many lights on nine racks of ${b}?`};
     if(kind==='missing'&&fam>0)return {a:fam,b,text:`${fam} × ? = ${fam*b}`,ans:b,encounter:kind,prompt:`Share ${fam*b} ${unit} into ${fam} equal groups. How many in each?`};
     return {a:fam,b,text:`${fam} × ${b}`,ans:fam*b,encounter:kind==='missing'?'build':kind,prompt:kind==='split'?'Split the groups into two easier parts. Find each part, then add them.':`Make ${fam} equal group${fam===1?'':'s'} with ${b} ${unit} in each.`};
   });
 }
+function spokenPrompt(q){return (q.prompt?q.prompt+' ':'')+q.text;}
 function renderEncounter(q){
   const host=$('encounter-task');host.innerHTML='';
   if(quiz.mode==='boss'){
     const prompt=escapeHtml(q.prompt||`Use what you know about ${q.a} equal groups. How many altogether?`);
     const groups=`<div class="encounter-sections" aria-label="${q.a} equal groups">${Array.from({length:q.a},()=>`<span>${q.encounter==='missing'?'?':q.b}</span>`).join('')||'<span>No groups · no supplies</span>'}</div>`;
     let support='';
-    if(q.encounter==='split'&&q.a>1){
+    if(q.encounter==='lantern')support=lanternModel(q);
+    else if(q.encounter==='transfer')support='';
+    else if(q.encounter==='split'&&q.a>1){
       const left=Math.floor(q.a/2),parts=LearningJourney.parts(q.a),choice=parts&&parts[1]>0?parts:[left,q.a-left];
       support=`<div class="encounter-options"><button onclick="chooseEncounterSplit(${choice[0]},${choice[1]})">${q.a===2?'Double the amount':`${choice[0]} groups + ${choice[1]} groups`}</button><button onclick="chooseEncounterSplit(${q.a-1},1,true)">${q.a===2?'See two equal groups':`${q.a-1} groups + 1 group`}</button></div><div id="encounter-model" aria-live="polite"></div>`;
     }else if(q.encounter){support=`<details class="encounter-groups"><summary>See the equal groups</summary>${groups}</details>`;}
-    host.innerHTML=`<p class="encounter-prompt">${prompt}</p>${support}`;return;
+    host.innerHTML=`<p class="encounter-prompt">${sayBtn(spokenPrompt(q))}${prompt}</p>${support}`;
+    if(q.encounter==='lantern')bindLanternDrag(host);
+    const options=host.querySelectorAll('.encounter-options button');
+    if(options.length===2&&options[0].textContent===options[1].textContent)options[1].remove();
+    host.querySelector('.encounter-groups')?.addEventListener('toggle',e=>{
+      if(e.target.open&&quiz?.queue[quiz.idx]===q){q.strategyUsed=true;checkpointRound();saveState();}
+    });
+    return;
   }
   if(!q.encounter)return;
   if(q.encounter==='split'&&q.a>1){
@@ -208,7 +238,7 @@ function renderEncounter(q){
 function chooseEncounterSplit(a,b,showGroups=false){
   if(!quiz||quiz.locked)return;const q=quiz.queue[quiz.idx];if(a+b!==q.a)return;
   // A chosen representation provides support, not a displayed final answer.
-  q.strategyUsed=true;
+  q.strategyUsed=true;checkpointRound();saveState();
   $('encounter-model').innerHTML=showGroups&&q.a===2?`<div class="encounter-sections"><span>${q.b} supplies</span><span>${q.b} supplies</span></div><p>Two matching amounts. How many altogether?</p>`:`<div class="encounter-parts"><span>${a} × ${q.b}</span><b>+</b><span>${b} × ${q.b}</span></div><p>Find each part, then add them together.</p>`;
 }
 function campGoalView(type=state.journey.goal){
@@ -256,9 +286,19 @@ function guardianLetter(){
   if(fam===undefined)return '';
   return `<section class="journey-letter"><strong>A note from ${REALMS[fam].petName}</strong><p>“Our ${LearningJourney.lesson(fam).title.toLowerCase()} is part of your story now. Let’s see what you remember, whenever you are ready.”</p><button onclick="closeQuestCard();startShortReview()">Visit familiar facts</button></section>`;
 }
-function centerExplorer(){document.querySelector('#map-trail .here, #map-trail .summit-node')?.scrollIntoView({block:'center',behavior:state.settings.calm||prefersReducedMotion()?'auto':'smooth'});}
+function centerExplorer(){
+  const map=$('screen-map'),node=map.querySelector('.here, .summit-node');
+  if(!node)return;
+  const top=$('journey-map-controls').getBoundingClientRect().bottom;
+  const bottom=map.querySelector('.map-continue-wrap').getBoundingClientRect().top;
+  const rect=node.getBoundingClientRect(),behavior=state.settings.calm||prefersReducedMotion()?'auto':'smooth';
+  if(bottom>top&&map.scrollBy){
+    map.scrollBy({top:rect.top+rect.height/2-(top+bottom)/2,behavior});
+    if($('map-trail').classList.contains('zoomed'))$('map-trail').scrollBy({left:rect.left+rect.width/2-map.clientWidth/2,behavior});
+  }else node.scrollIntoView({block:'center',behavior});
+}
 function showRealmList(){
-  openQuestCard(`<section class="journey-card"><h2>Choose a destination</h2>${guardianLetter()}<div class="journey-route-grid">${REALM_ORDER.map(f=>`<button onclick="closeQuestCard();${unlockedFamilies().includes(f)?`openRealm(${f})`:`startReadiness(${f})`}"><strong>${REALMS[f].name} · ×${f}</strong><span>${unlockedFamilies().includes(f)?`${realmStars(f).stars} of 3 stars`:'Try a starting check'}</span></button>`).join('')}</div></section>`);
+  openQuestCard(`<section class="journey-card"><h2>Choose a destination</h2>${allConquered()?'<button class="btn gold" onclick="closeQuestCard();RiverJourney.open()">The Divided Kingdom ↑</button><button class="btn secondary" onclick="closeQuestCard();startSummit()">Climb Mount Twelve</button>':''}${guardianLetter()}<div class="journey-route-grid">${REALM_ORDER.map(f=>`<button onclick="closeQuestCard();${unlockedFamilies().includes(f)?`openRealm(${f})`:`startReadiness(${f})`}"><strong>${REALMS[f].name} · ×${f}</strong><span>${unlockedFamilies().includes(f)?`${realmStars(f).stars} of 3 stars`:'Try a starting check'}</span></button>`).join('')}</div></section>`);
 }
 function improveMapNavigation(){
   document.querySelectorAll('#map-trail .realm-node').forEach((node,i)=>{
@@ -268,9 +308,10 @@ function improveMapNavigation(){
     button.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();button.click();}};
   });
   const summit=document.querySelector('.summit-node .realm-bubble');summit.setAttribute('role','button');summit.tabIndex=allConquered()?0:-1;summit.setAttribute('aria-disabled',String(!allConquered()));summit.setAttribute('aria-label','Mount Twelve summit');summit.onkeydown=e=>{if(allConquered()&&(e.key==='Enter'||e.key===' ')){e.preventDefault();startSummit();}};
-  let controls=$('journey-map-controls');if(!controls){controls=document.createElement('div');controls.id='journey-map-controls';$('screen-map').append(controls);}
+  const controls=$('journey-map-controls');
   const due=dueFactEntries(3),resume=state.journey.current;
-  controls.innerHTML=`${typeof useChartMap==='function'&&useChartMap()?'<button onclick="MapZoom.step(-1)" aria-label="Zoom out of the map">−</button><button onclick="MapZoom.step(1)" aria-label="Zoom in to the map">+</button><button onclick="toggleChartPencil()" aria-pressed="${!!state.settings.chartPencil}" aria-label="Pencil map, without colour">Pencil</button><button onclick="showMapKey()" aria-label="What the map symbols mean">Key</button>':''}<button onclick="centerExplorer()" aria-label="Find my explorer">⌖</button><button onclick="showRealmList()" aria-label="Choose a realm">Realms</button>${due.length?`<button onclick="startShortReview()">Revisit ${due.length} facts</button>`:''}${resume?'<button onclick="resumeLesson()">Resume lesson</button>':''}`;
+  controls.innerHTML=`<button onclick="centerExplorer()" aria-label="Find my explorer">⌖</button><button onclick="showRealmList()" aria-label="Choose a realm">Realms</button>
+    ${useChartMap()||due.length||resume?'<details><summary>Tools</summary><div class="map-tools">':''}${typeof useChartMap==='function'&&useChartMap()?'<button onclick="MapZoom.step(-1)" aria-label="Zoom out of the map">−</button><button onclick="MapZoom.step(1)" aria-label="Zoom in to the map">+</button><button onclick="toggleChartPencil()" aria-pressed="${!!state.settings.chartPencil}" aria-label="Pencil map, without colour">Pencil</button><button onclick="showMapKey()" aria-label="What the map symbols mean">Key</button>':''}${due.length?`<button onclick="startShortReview()">Revisit ${due.length} facts</button>`:''}${resume?'<button onclick="resumeLesson()">Resume lesson</button>':''}${useChartMap()||due.length||resume?'</div></details>':''}`;
 }
 /* Pencil: the whole chart as it looks before a realm is restored, lights and all. */
 function toggleChartPencil(){state.settings.chartPencil=!state.settings.chartPencil;saveState();

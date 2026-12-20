@@ -103,9 +103,9 @@
     ['ice',790,330,150],['alpine',330,170,230],['alpine',500,80,210],['alpine',120,120,170],['highland',800,420,120],
   ];
   const BIOME_KEYS=Object.keys(BIOMES);
-  function biomeWeights(x,y){
+  function biomeWeights(x,y,anchors){
     const wx=x+(N[1](x/120,y/120)-.5)*110,wy=y+(N[3](x/120+4,y/120)-.5)*110,w=new Float32Array(BIOME_KEYS.length);let sum=0;
-    for(const[k,ax,ay,r]of ANCHORS){const d=Math.hypot(wx-ax,wy-ay)/r,v=Math.exp(-d*d*2.2);w[BIOME_KEYS.indexOf(k)]+=v;sum+=v;}
+    for(const[k,ax,ay,r]of anchors){const d=Math.hypot(wx-ax,wy-ay)/r,v=Math.exp(-d*d*2.2);w[BIOME_KEYS.indexOf(k)]+=v;sum+=v;}
     if(sum<1e-4){w[BIOME_KEYS.indexOf('meadow')]=1;sum=1;}for(let i=0;i<w.length;i++)w[i]/=sum;return w;
   }
 
@@ -120,7 +120,7 @@
     {pts:[[140,300],[200,270],[260,280]],h:.3,w:40},{pts:[[360,300],[420,320]],h:.28,w:35},
     {pts:[[700,660],[780,640],[840,700]],h:.35,w:60},
   ].map(r=>({...r,path:spline(r.pts,6)}));
-  function ridgeHeight(x,y){let h=0;for(const r of RIDGES){let best=1e9;for(const[px,py]of r.path){const d=(px-x)**2+(py-y)**2;if(d<best)best=d;}h=Math.max(h,r.h*Math.exp(-best/(r.w*r.w)));}return h;}
+  function ridgeHeight(x,y,ridges){let h=0;for(const r of ridges){let best=1e9;for(const[px,py]of r.path){const d=(px-x)**2+(py-y)**2;if(d<best)best=d;}h=Math.max(h,r.h*Math.exp(-best/(r.w*r.w)));}return h;}
 
   /* The land fades into blank parchment at the far left and right. */
   const landEdge=(y,side)=>side<0?30+N[4](y/90,1)*46:W-30-N[4](y/90,7)*46;
@@ -133,7 +133,11 @@
     for(let y=GH-1;y>=0;y--)for(let x=GW-1;x>=0;x--){const k=y*GW+x;if(!d[k])continue;let v=d[k];if(x<GW-1)v=Math.min(v,d[k+1]+a);if(y<GH-1){v=Math.min(v,d[k+GW]+a);if(x<GW-1)v=Math.min(v,d[k+GW+1]+b);if(x>0)v=Math.min(v,d[k+GW-1]+b);}d[k]=v;}
     return d;
   }
+  // Both atlas sheets use these fields. Keep geography local to each render.
   function build(){
+    return buildSheet({NODES,RIVERS,LAKE,POOLS,ANCHORS,RIDGES,BUMPS,LANDMARKS,SITES,ROUTE,ROUTE_PATHS,SPURS,VILLAGES,SETTLEMENTS,FIELD_PATCHES,EDGE_TRAILS,ISLANDS,SPRINGS,RAPIDS,WEIR,HERDS});
+  }
+  function buildSheet({NODES,RIVERS,LAKE,POOLS,ANCHORS,RIDGES,BUMPS,LANDMARKS,SITES,ROUTE,ROUTE_PATHS,SPURS,VILLAGES,SETTLEMENTS,FIELD_PATCHES,EDGE_TRAILS,ISLANDS,SPRINGS,RAPIDS,WEIR,HERDS}){
     const water=new Uint8Array(GW*GH),wide=new Float32Array(GW*GH);
     const stamp=(x,y,r)=>{const x0=Math.max(0,Math.floor((x-r)/G)),x1=Math.min(GW-1,Math.ceil((x+r)/G)),y0=Math.max(0,Math.floor((y-r)/G)),y1=Math.min(GH-1,Math.ceil((y+r)/G));for(let j=y0;j<=y1;j++)for(let i=x0;i<=x1;i++){if((i*G-x)**2+(j*G-y)**2<=r*r){water[j*GW+i]=1;}}};
     for(const r of RIVERS){const n=r.path.length;r.path.forEach(([x,y],i)=>{const t=i/(n-1),wd=r.w[0]+(r.w[1]-r.w[0])*t+(N[2](x/40,y/40)-.5)*4;stamp(x,y,Math.max(2,wd/2));});}
@@ -145,13 +149,13 @@
     const sdf=new Float32Array(GW*GH);for(let k=0;k<sdf.length;k++)sdf[k]=water[k]?inside[k]*G:-outside[k]*G;
     // Relief, the land edge and landscape colours.
     const height=new Float32Array(GW*GH),land=new Float32Array(GW*GH),wash=new Float32Array(GW*GH*3),kind=new Uint8Array(GW*GH);
-    const RG=6,rw=Math.ceil(W/RG)+2,rh=Math.ceil(H/RG)+2,ridge=new Float32Array(rw*rh);for(let j=0;j<rh;j++)for(let i=0;i<rw;i++)ridge[j*rw+i]=ridgeHeight(i*RG,j*RG);
+    const RG=6,rw=Math.ceil(W/RG)+2,rh=Math.ceil(H/RG)+2,ridge=new Float32Array(rw*rh);for(let j=0;j<rh;j++)for(let i=0;i<rw;i++)ridge[j*rw+i]=ridgeHeight(i*RG,j*RG,RIDGES);
     const ridgeAt=(x,y)=>{const fx=x/RG,fy=y/RG,i=Math.min(rw-2,Math.floor(fx)),j=Math.min(rh-2,Math.floor(fy)),u=fx-i,v=fy-j,k=j*rw+i;return ridge[k]*(1-u)*(1-v)+ridge[k+1]*u*(1-v)+ridge[k+rw]*(1-u)*v+ridge[k+rw+1]*u*v;};
     for(let j=0;j<GH;j++)for(let i=0;i<GW;i++){const x=i*G,y=j*G,k=j*GW+i;
       const base=N[0](x/160,y/160)*.18+N[1](x/60,y/60)*.1+N[4](x/95,y/95)*.06+N[2](x/22,y/22)*.03,valley=Math.max(0,1-Math.max(0,-sdf[k])/90)*.12;
       height[k]=ridgeAt(x,y)+base-valley+BUMPS.reduce((h,[bx,by,bh,br])=>h+bh*Math.exp(-((x-bx)**2+((y-by)*1.3)**2)/(br*br)),0);
       const l=Math.min(x-landEdge(y,-1),landEdge(y,1)-x);land[k]=l;
-      const w=biomeWeights(x,y);let best=0;for(let b=1;b<w.length;b++)if(w[b]>w[best])best=b;kind[k]=best;
+      const w=biomeWeights(x,y,ANCHORS);let best=0;for(let b=1;b<w.length;b++)if(w[b]>w[best])best=b;kind[k]=best;
       for(let c=0;c<3;c++){let v=0;for(let b=0;b<w.length;b++)v+=w[b]*BIOMES[BIOME_KEYS[b]].wash[c];wash[k*3+c]=v;}}
     const sample=(F,x,y)=>{x=Math.max(0,Math.min(W-.01,x))/G;y=Math.max(0,Math.min(H-.01,y))/G;const i=Math.min(GW-2,Math.floor(x)),j=Math.min(GH-2,Math.floor(y)),u=x-i,v=y-j,k=j*GW+i;return F[k]*(1-u)*(1-v)+F[k+1]*u*(1-v)+F[k+GW]*(1-u)*v+F[k+GW+1]*u*v;};
     // Where the road meets water: a bridge, a ford, a ferry, or one of Double River's own bridges.
@@ -166,7 +170,7 @@
     return {W,H,G,GW,GH,sdf,height,land,wash,kind,NODES,RIVERS,LAKE,POOLS,BIOME_KEYS,
       waterAt:(x,y)=>sample(sdf,x,y),heightAt:(x,y)=>sample(height,x,y),landAt:(x,y)=>sample(land,x,y),kindAt,
       washAt:(x,y)=>{x=Math.max(0,Math.min(W-.01,x))/G;y=Math.max(0,Math.min(H-.01,y))/G;const i=Math.min(GW-2,Math.floor(x)),j=Math.min(GH-2,Math.floor(y)),u=x-i,v=y-j,out=[0,0,0];for(let c=0;c<3;c++){const k=(j*GW+i)*3+c;out[c]=wash[k]*(1-u)*(1-v)+wash[k+3]*u*(1-v)+wash[k+GW*3]*(1-u)*v+wash[k+GW*3+3]*u*v;}return out;},
-      landmarks:LANDMARKS,SITES,ROUTE,ROUTE_PATHS,SPURS,VILLAGES,SETTLEMENTS,SETTLE_R,LANES:findLanes((x,y)=>sample(sdf,x,y)),FIELD_PATCHES,EDGE_TRAILS,ISLANDS,SPRINGS,RAPIDS,WEIR,HERDS,crossings};
+      landmarks:LANDMARKS,SITES,ROUTE,ROUTE_PATHS,SPURS,VILLAGES,SETTLEMENTS,SETTLE_R,LANES:findLanes((x,y)=>sample(sdf,x,y),SETTLEMENTS,ROUTE_PATHS,SPURS),FIELD_PATCHES,EDGE_TRAILS,ISLANDS,SPRINGS,RAPIDS,WEIR,HERDS,crossings};
   }
 
   /* ---- Landmarks drawn into the chart (static parts) and over it (living parts) ---- */
@@ -232,8 +236,7 @@
       case'mill':return[H(0,0,13,10,{wall:'stone',roof:'slate',rc:'#56707a',wheel:true})];
       default:return[];}}
   // Lanes: from each settlement to the nearest road it can reach without crossing water (found in build()).
-  const ROADS_FLAT=()=>[...ROUTE_PATHS.flat(),...SPURS.flatMap(s=>spline(s,3))];
-  function findLanes(waterAt){const pts=ROADS_FLAT();return SETTLEMENTS.filter(s=>!['fold','orchard','copse'].includes(s.kind)).map(s=>{
+  function findLanes(waterAt,SETTLEMENTS,ROUTE_PATHS,SPURS){const pts=[...ROUTE_PATHS.flat(),...SPURS.flatMap(s=>spline(s,3))];return SETTLEMENTS.filter(s=>!['fold','orchard','copse'].includes(s.kind)).map(s=>{
     const near=pts.map(p=>[Math.hypot(p[0]-s.x,p[1]-s.y),p]).sort((a,b)=>a[0]-b[0]);if(near[0][0]<16)return null;
     for(const[d,p]of near.slice(0,500)){if(d>260)break;const mx=(s.x+p[0])/2+(p[1]-s.y)*.12,my=(s.y+p[1])/2-(p[0]-s.x)*.12,path=[[s.x,s.y+6],[mx,my],p];
       if(spline(path,3).every(([x,y])=>waterAt(x,y)<-1.5))return{id:s.id,path};}
@@ -246,6 +249,6 @@
   // Where each realm's landmark stands (chart-realms.js): beside its realm, clear of the
   // realm button, its label and the climber. Double River's is in LANDMARKS above.
   const SITES={0:{x:152,y:1642,r:58},1:{x:700,y:1486,r:48},10:{x:152,y:1340,r:58},5:{x:348,y:1140,r:40},11:{x:150,y:815,r:52},3:{x:712,y:690,r:58},4:{x:355,y:562,r:38},9:{x:154,y:455,r:46},6:{x:702,y:452,r:62},12:{x:185,y:338,r:48},8:{x:690,y:245,r:44},7:{x:232,y:138,r:44}};
-  const api={TOP,W,H,G,POSITIONS,ORDER,NODES,RIVERS,LAKE,POOLS,BIOMES,ANCHORS,LANDMARKS,SITES,ROUTE,SPURS,VILLAGES,SETTLEMENTS,SETTLE_R,CAMP,FIELD_PATCHES,EDGE_TRAILS,EDGE_SIGNS,ISLANDS,SPRINGS,RAPIDS,WEIR,HERDS,buildingsFor,routePaths,build,rng,noise,spline,node};
+  const api={TOP,W,H,G,POSITIONS,ORDER,NODES,RIVERS,LAKE,POOLS,BIOMES,ANCHORS,LANDMARKS,SITES,ROUTE,SPURS,VILLAGES,SETTLEMENTS,SETTLE_R,CAMP,FIELD_PATCHES,EDGE_TRAILS,EDGE_SIGNS,ISLANDS,SPRINGS,RAPIDS,WEIR,HERDS,buildingsFor,routePaths,build,buildSheet,rng,noise,spline,node};
   root.ChartWorld=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

@@ -212,7 +212,7 @@
 
   /* ---------- the painting ---------- */
   function* paint(ctx,world,opts){
-    const{scale=1,makeCanvas}=opts,{W,H,G,GW,GH}=world,TOP=CW.TOP,R=CW.rng(7),N=[CW.noise(11),CW.noise(29),CW.noise(53),CW.noise(71)];SEASON=opts.season||'summer';
+    const{scale=1,makeCanvas}=opts,{W,H,G,GW,GH}=world,TOP=opts.margin??CW.TOP,R=CW.rng(opts.seed??7),N=[CW.noise(11),CW.noise(29),CW.noise(53),CW.noise(71)];SEASON=opts.season||'summer';
     const stats={sprites:0};
     ctx.setTransform(scale,0,0,scale,0,TOP*scale);
     // 1. Paper: warm stock, foxing and fibres, over the whole sheet including the margin above the land.
@@ -243,7 +243,7 @@
     yield 'wash';
     const onLand=(x,y)=>world.landAt(x,y)>6&&world.waterAt(x,y)<-3;
     // 3. Patchwork fields around Ten City.
-    {const cx=190,cy=1420,rot=-.32,cs=Math.cos(rot),sn=Math.sin(rot),vert=(i,j)=>{const u=i*30+(N[1](i*.7,j*.7)-.5)*14,v=j*22+(N[3](i*.7+3,j*.7)-.5)*10;return[cx+u*cs-v*sn,cy+u*sn+v*cs];};
+    {const [cx,cy]=opts.fields||[190,1420],rot=-.32,cs=Math.cos(rot),sn=Math.sin(rot),vert=(i,j)=>{const u=i*30+(N[1](i*.7,j*.7)-.5)*14,v=j*22+(N[3](i*.7+3,j*.7)-.5)*10;return[cx+u*cs-v*sn,cy+u*sn+v*cs];};
       const cols=['rgba(222,198,118,.5)','rgba(168,188,104,.5)','rgba(196,160,108,.45)','rgba(206,202,138,.5)','rgba(150,176,98,.45)'];
       for(let j=-9;j<9;j++)for(let i=-7;i<7;i++){const q=[vert(i,j),vert(i+1,j),vert(i+1,j+1),vert(i,j+1)],m=[(q[0][0]+q[2][0])/2,(q[0][1]+q[2][1])/2];
         if(world.kindAt(m[0],m[1])!=='fields'||!q.every(([x,y])=>onLand(x,y)&&world.waterAt(x,y)<-10)||Math.hypot(m[0]-cx,m[1]-cy)<60)continue;
@@ -279,7 +279,7 @@
     for(const r of world.RIVERS)for(let k=-1;k<=1;k++){if(r.w[1]<8&&k)continue;const pts=r.path,n=pts.length;batch(ctx,'rgba(40,70,86,.42)',.55,line=>{for(let i=2;i<n-3;i+=6+((k+2)%3)){if(R()<.3)continue;const[x,y]=pts[i],[x2,y2]=pts[i+2],a=Math.atan2(y2-y,x2-x)+Math.PI/2,o=k*(r.w[0]+(r.w[1]-r.w[0])*i/n)*.22;line(x+Math.cos(a)*o,y+Math.sin(a)*o,x2+Math.cos(a)*o,y2+Math.sin(a)*o);}});}
     // The glacier that feeds the great river: a tongue of ice curving down off the Ice Caves' mountain, banded with ogives,
     // split by crevasses at its margins and edged with moraine, ending in a blunt snout where the river is born.
-    {const spine=CW.spline([[826,112],[800,160],[768,210],[742,254],[712,292],[676,318],[642,334]],3),n=spine.length,left=[],right=[],WD=i=>{const t=i/(n-1);return 25-15*t+(N[1](i*.07,4)-.5)*7;};
+    if(!opts.valley){const spine=CW.spline([[826,112],[800,160],[768,210],[742,254],[712,292],[676,318],[642,334]],3),n=spine.length,left=[],right=[],WD=i=>{const t=i/(n-1);return 25-15*t+(N[1](i*.07,4)-.5)*7;};
       spine.forEach(([x,y],i)=>{const q=spine[Math.min(n-1,i+1)],p=spine[Math.max(0,i-1)],a=Math.atan2(q[1]-p[1],q[0]-p[0])+Math.PI/2,w=WD(i),jl=(N[3](x/14,y/14)-.5)*4,jr=(N[3](x/14+9,y/14)-.5)*4;left.push([x+Math.cos(a)*(w+jl),y+Math.sin(a)*(w+jl)]);right.push([x-Math.cos(a)*(w+jr),y-Math.sin(a)*(w+jr)]);});
       const[ex,ey]=spine[n-1],[px,py]=spine[n-4],da=Math.atan2(ey-py,ex-px),snout=[];for(let k=1;k<8;k++){const a=da+Math.PI/2-k/8*Math.PI,w=WD(n-1);snout.push([ex+Math.cos(a)*w*.9+Math.cos(da)*w*.5*Math.sin(k/8*Math.PI),ey+Math.sin(a)*w*.9+Math.sin(da)*w*.5*Math.sin(k/8*Math.PI)]);}
       const shape=[...left,...snout,...right.reverse()];
@@ -367,9 +367,12 @@
       shadowAt(ctx,m.x+m.w*.12,m.y-m.h*.05,m.w*.5,Math.max(1.6,m.h*.08),.1);
       ctx.strokeStyle='rgba(70,52,32,.34)';ctx.lineWidth=.45;ctx.beginPath();for(let i=0;i<Math.max(3,Math.round(m.w/7));i++){const t=R(),x=m.x-m.w*.46+t*m.w*.92,y0=m.y-m.h*(.14+R()*.1),d=(t-.5)*2;ctx.moveTo(x,y0);ctx.quadraticCurveTo(x+d*2,y0+m.h*.08,x+d*4,y0+m.h*.16+2);}ctx.stroke();};
     const onSite=(x,y,w,h)=>Object.values(world.SITES).some(q=>x+w/2>q.x-q.r*1.5&&x-w/2<q.x+q.r*1.5&&y>q.y-q.r*1.6&&y-h<q.y+q.r*.8)||world.SETTLEMENTS.some(q=>{const r=world.SETTLE_R[q.kind];return x+w/2>q.x-r*1.2&&x-w/2<q.x+r*1.2&&y>q.y-r&&y-h<q.y+r*.7;});
-    const top=nodes[13],massif={x:top.x,y:top.y+160,w:330,h:230,style:'storm',peaks:[{t:.5,h:1,s:.52},{t:.24,h:.62,s:.3},{t:.8,h:.7,s:.28},{t:.66,h:.48,s:.18}]};sprites.push({y:top.y+160,draw:()=>blended(massif,c=>mountain(c,massif,CW.rng(12)),.22)});
+    const top=nodes[13]||{x:-500,y:-500};
+    if(!opts.valley){
+    const massif={x:top.x,y:top.y+160,w:330,h:230,style:'storm',peaks:[{t:.5,h:1,s:.52},{t:.24,h:.62,s:.3},{t:.8,h:.7,s:.28},{t:.66,h:.48,s:.18}]};sprites.push({y:top.y+160,draw:()=>blended(massif,c=>mountain(c,massif,CW.rng(12)),.22)});
     // Eight Ice Caves open into the foot of their own ice mountain.
     {const q=world.SITES[8],host={x:q.x+4,y:q.y+22,w:196,h:146,style:'ice',peaks:[{t:.46,h:1,s:.42},{t:.2,h:.58,s:.24},{t:.76,h:.74,s:.3}]};sprites.push({y:host.y-30,draw:()=>blended(host,c=>mountain(c,host,CW.rng(88)),.3)});}
+    }
     // Peaks: random candidates, tallest first, each keeping its own ground.
     const peaks=[],cands=[];for(let i=0;i<5200;i++){const x=R()*W,y=R()*H;if(!onLand(x,y)||world.landAt(x,y)<20)continue;const h=world.heightAt(x,y),kind=world.kindAt(x,y);if(kind==='meadow'||kind==='fields'||kind==='marsh')continue;if(h>.46)cands.push({x,y,h,kind});}
     cands.sort((a,b)=>b.h-a.h);

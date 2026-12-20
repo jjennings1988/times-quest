@@ -127,6 +127,58 @@ export function createWorldDetails(api) {
   for(let side=0;side<4;side++){const dial=new THREE.Group();dial.rotation.y=side*Math.PI/2;clock.add(dial);const face=piece(dial,cylinderG,'#f1e1b9',0,.68,.57,.39,.05,.39);face.rotation.x=Math.PI/2;box(dial,'#627668',0,.8,.62,.035,.26,.02);box(dial,'#627668',.12,.68,.63,.25,.035,.02);}landscape.add(clock);
   const wheel=new THREE.Group();const rim=piece(wheel,ringG,'#896943',0,0,0,1.08,1.08,1);for(let i=0;i<12;i++){const a=i*Math.PI/6,m=box(wheel,'#a28353',Math.cos(a)*.6,Math.sin(a)*.6,0,1.2,.09,.11);m.rotation.z=a;const paddle=box(wheel,'#b39564',Math.cos(a)*1.12,Math.sin(a)*1.12,0,.28,.3,.53);paddle.rotation.z=a;}wheel.position.set(19.55,at(19.55,13.5)+1.05,13.5);wheel.rotation.y=Math.PI/2;scene.add(wheel);
 
+  // Millie's second axle sits over a stone-lined channel on the river side.
+  // Build it only on a profile that has actually fitted a wheel.
+  let extension=null;
+  function makeRace(){
+    const bank=new THREE.Group(),rotor=new THREE.Group(),trim=[],foam=[];
+    const timber='#79482f',brass='#f7b549',water='#58bcba';
+    for(let i=0;i<6;i++){
+      const blade=new THREE.Group();blade.rotation.z=i*Math.PI/3;
+      box(blade,timber,0,.42,0,.12,.88,.34);
+      trim.push(box(blade,brass,0,.88,0,.41,.14,.64));
+      box(blade,brass,0,.88,-.33,.32,.06,.05);
+      rotor.add(blade);
+    }
+    for(const z of [-.23,.23]){
+      piece(rotor,ringG,timber,0,0,z,.76,.76,1.1);
+      piece(rotor,ringG,brass,0,0,z*1.15,.7,.7,.55);
+    }
+    piece(rotor,cylinderG,brass,0,0,0,.23,.94,.23).rotation.x=Math.PI/2;
+    rotor.position.set(18.92,at(19,15)+.92,15.65);
+    rotor.rotation.y=Math.PI/2;
+    rotor.userData.location='mill';picks.add(rotor);
+    const y=at(19,15);
+    box(bank,water,19.12,y+.07,14.5,1.7,.14,5.6);
+    for(const x of [18.2,20.04]){
+      for(let j=0;j<10;j++)box(bank,j%2?'#a39983':'#cbbda0',x,y+.14,12+j*.54,.25,.37,.52);
+      for(const z of [11.9,14.5,16.9]){
+        box(bank,timber,x,y+.52,z,.14,1.05,.14);
+        box(bank,brass,x,y+1.04,z,.2,.13,.2);
+      }
+      box(bank,timber,x,y+.87,14.4,.1,.1,5.2);
+    }
+    for(let k=0;k<7;k++){
+      const bubble=piece(bank,sphereG,'#dcfff3',18.55+(k%4)*.35,y+.15,14,.14,.05,.22);
+      foam.push(bubble);
+    }
+    box(bank,timber,20,y+1.84,16.85,.12,3.68,.12);
+    trim.push(box(bank,brass,20,y+3.12,17.48,.07,.81,1.2));
+    box(bank,'#fff0ac',19.94,y+3.12,17.48,.08,.39,.39).rotation.x=.785;
+    bank.userData.location='mill';picks.add(bank);
+    return {rotor,trim,foam};
+  }
+  function millRace(style,time,calm){
+    if(!style)return;
+    if(!extension)extension=makeRace();
+    const {rotor,trim,foam}=extension;
+    if(style!==extension.style){
+      for(const m of trim)m.material=mat(style==='cedar'?'#e46538':'#2d9cc4');
+      extension.style=style;
+    }
+    rotor.rotation.z=calm?0:-time*.00052;
+    foam.forEach((bubble,k)=>{bubble.position.z=12+(k*.77+(calm?0:time*.0015))%5.1;});
+  }
   const pennantFlags=new THREE.Group();scene.add(pennantFlags);
   // Realm pennants at the camp's north edge: each restored realm colours one flag, so learning visibly changes home.
   {const x0=1.5,x1=10.5,z=-.45,postY=Math.max(at(x0,z),at(x1,z));
@@ -196,7 +248,7 @@ export function createWorldDetails(api) {
   // When you arrive at the grove arch, the guardians who live there come out to meet you.
   let greetPending=false,greetAt=null,walkAt=null;
   function along(w,d){let i=1;while(i<w.lens.length-1&&w.lens[i]<d)i++;const [ax,az]=w.pts[i-1],[bx,bz]=w.pts[i],u=Math.min(1,Math.max(0,(d-w.lens[i-1])/((w.lens[i]-w.lens[i-1])||1)));return {x:ax+(bx-ax)*u,z:az+(bz-az)*u,face:Math.atan2(bx-ax,bz-az)};}
-  return {picks,creature,greet(){greetPending=true;},setAway(families){residents.forEach(r=>{r.root.visible=!families.has(r.family);});},update(time,calm,sky='day'){goods.visible=sky==='morning'||sky==='day';pennantFlags.children.forEach(f=>{f.rotation.x=calm?0:Math.sin(time*.0035+f.userData.phase)*.28;f.rotation.z=calm?0:Math.sin(time*.0021+f.userData.phase)*.06;});wheel.rotation.z=calm?0:time*.00025;fountain.rotation.y=calm?0:time*.00015;if(greetPending){greetPending=false;greetAt=time;const list=residents.filter(a=>a.visit&&a.root.visible);list.forEach((a,j)=>{const row=Math.floor(j/7),inRow=Math.min(7,list.length-row*7),off=j%7-(inRow-1)/2;a.gather=[72+off*.9,2.1-row];});}
+  return {picks,creature,millRace,greet(){greetPending=true;},setAway(families){residents.forEach(r=>{r.root.visible=!families.has(r.family);});},update(time,calm,sky='day'){goods.visible=sky==='morning'||sky==='day';pennantFlags.children.forEach(f=>{f.rotation.x=calm?0:Math.sin(time*.0035+f.userData.phase)*.28;f.rotation.z=calm?0:Math.sin(time*.0021+f.userData.phase)*.06;});wheel.rotation.z=calm?0:time*.00025;fountain.rotation.y=calm?0:time*.00015;if(greetPending){greetPending=false;greetAt=time;const list=residents.filter(a=>a.visit&&a.root.visible);list.forEach((a,j)=>{const row=Math.floor(j/7),inRow=Math.min(7,list.length-row*7),off=j%7-(inRow-1)/2;a.gather=[72+off*.9,2.1-row];});}
     if(walkAt===null)walkAt=time;
     residents.forEach((a,i)=>{const t=calm?0:time*.0006+i;let face=a.angle;const g=greetAt===null||calm||!a.visit||!a.gather?-1:time-greetAt;
       if(a.walk&&!calm){const d=Math.min(a.walk.total,(time-walkAt)*.0015),p=along(a.walk,d);a.root.position.x=p.x;a.root.position.z=p.z;a.y=world.walkHeight(p.x,p.z)+.16;if(d<a.walk.total)face=p.face;}

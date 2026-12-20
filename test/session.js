@@ -84,7 +84,7 @@ async function main(){
     check('the results screen shows today’s three steps and the last one to do',!!$('results-body').querySelector('.today-strip')&&$('results-body').textContent.includes('Build in Willowbrook'));
     w.showScreen('screen-map');
     check('the one button now leads to Willowbrook',ev('nextAction().offer')==='build'&&$('continue-btn').textContent.includes('Build in Willowbrook'));
-    check('the map shows Today with Build as the current step',$('today-strip-host').querySelector('.today-step.current')?.textContent.includes('Build')&&$('today-strip-host').querySelectorAll('.today-step.done, .today-step.clear').length===2);
+    check('the map shows Today with Build as the current step',$('today-strip-host').querySelector('.today-step.current')?.textContent.includes('Build')&&$('today-strip-host').querySelectorAll('.today-step.done').length===1&&!$('today-strip-host').querySelector('.today-step.clear'));
     check('a child can choose to keep learning instead',$('continue-skip').textContent==='Keep learning'&&(w.skipDayOffer(),ev('nextAction().offer')!=='build'));
     ev("markExpedition('build')");w.renderMap();
     check('three steps done shows the finish line',$('today-strip-host').querySelector('.today-strip.complete')?.textContent.includes('Done for today!')&&ev('expeditionView().complete'));
@@ -113,6 +113,50 @@ async function main(){
     check('with read aloud off nothing is spoken until the button is tapped',spoken.length===0&&(($('journey-body').querySelector('.say-btn').click()),spoken.length===1));
     fresh();w.beginStartingLesson(9);await pause();check('the nines lesson reads aloud too',spoken.some(t=>t.includes('Ten racks each hold four lanterns'))&&!!$('journey-body').querySelector('.nine-heading .say-btn'));
     fresh();w.beginLesson(0);await pause();check('and so does Poof’s first lesson',spoken.some(t=>t.includes('How many supplies do you think the three baskets hold altogether?')));
+    for(const fam of [4,9])for(const successes of [0,2,3,4]){
+      fresh();w.beginStartingLesson(fam);w.startGuardianTry(true);
+      ev('checkpointRound(); quiz=null; migrateState(); resumeRound()');
+      check('shortcut survives reload',ev('quiz.lessonSkip'));
+      for(let i=0;i<4;i++){
+        if(i>=successes){w.showQuestionHelp();w.dismissHint();}
+        await type(ev('quiz.queue[quiz.idx].ans'));
+      }
+      check('only independent shortcut answers open the challenge',w.challengeReady(fam)===(successes>=3));
+      check('only a failed shortcut keeps the model',!!ev('state.journey.current')===(successes<3));
+      check('no shortcut star',!ev('state.realms['+fam+'].trial'));
+    }
+    fresh();ev('state=allAccessState();state.summitDone=false;migrateState()');
+    for(let stage=0;stage<3;stage++){
+      w.startSummit();
+      check('four facts for this climb',ev('quiz.summitStage')===stage&&ev('quiz.queue.length')===4);
+      for(let j=0;j<4;j++){
+        if(j===1)ev('checkpointRound();quiz=null;migrateState();resumeRound()');
+        await type(ev('quiz.queue[quiz.idx].ans'));
+      }
+      check('only the peak lights the beacon',ev('state.summitDone')===(stage===2));
+      check('checkpoint round trip',ev('state.journey.summitStage')===(stage+1)%3);
+      check('the main action goes to the next checkpoint or beacon',$('results-body').querySelector('.result-next .gold').getAttribute('onclick')===(stage===2?'visitBeacon()':'startSummit()'));
+    }
+    fresh();ev('state.journey.routes=[9];state.realms[9].trial=true;startBoss(9)');
+    w.toggleQuiet();spoken.length=0;w.sayAuto('No automatic audio');
+    check('quiet mode leaves narration preferences intact',!spoken.length&&ev('state.settings.narrate')&&$('quiet-button').getAttribute('aria-pressed')==='true');
+    w.toggleQuiet();
+    await type(39);
+    check('removing a single light gets a focused prompt',$('hint-body').querySelector('[data-mistake="single-light"]')&&$('hint-body').querySelector('details:not([open])'));
+    ev('quiz=null;migrateState();resumeRound()');
+    check('reopening cannot turn a supported try into a fresh answer',ev('quiz.locked')&&$('hint-card').style.display==='block');
+    w.dismissHint();await type(36);await type(63);
+    check('the fresh fact earns credit but the retry stays on the trail',ev('state.realms[9].trailFacts.includes(7)&&!state.realms[9].trailFacts.includes(4)'));
+    fresh();ev('state.journey.routes=[9];state.realms[9].trial=true;startBoss(9)');
+    w.moveLanternRack(4);await type(36);
+    check('a modeled fact advances restoration but stays separate from independent recall',ev('quiz.battle.hp===quiz.battle.maxHP-1&&fact(9,4).evidence.modeled===1&&fact(9,4).evidence.attempts===0&&factRating(9,4)===0&&Rounds.summary(quiz).includes("1 with a model")'));
+    fresh();ev("activeProfileId='retrytest';profileBook.profiles=[{id:activeProfileId,name:'Leaf',avatar:0}]");
+    const setItem=w.Storage.prototype.setItem;
+    w.Storage.prototype.setItem=()=>{throw new Error('storage full');};
+    await w.finishToday();
+    check('failed save shows a warning instead of promising success',!$('results-body').querySelector('.save-warning').hidden&&$('results-body').querySelector('[data-save-success]').hidden);
+    w.Storage.prototype.setItem=setItem;await w.retrySaving();
+    check('retry writes progress and clears the warning',$('results-body').querySelector('.save-warning').hidden&&!!w.localStorage.getItem('timesquest-save-retrytest')&&ev('memoryFallback.size===0'));
     check('no runtime errors during the session',errors.length===0);
   }finally{dom.window.close();}
   console.log(`${checks} session checks passed`);

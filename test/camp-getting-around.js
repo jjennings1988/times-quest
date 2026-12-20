@@ -18,7 +18,11 @@ const v2=read('camp-v2.js'),scene=read('camp-v2-scene.js'),details=read('camp-wo
   check('the camp as it was is not altered',JSON.stringify(stray)===before);
   check('an explorer who wandered off the map comes home',(()=>{const x=C.rehome({...s,explorer:{x:500,y:500}});return x&&C.validSave(x.save)&&x.save.explorer.x===6;})());
   check('a camp view saved while the page had no size is reset instead of sending the child to recovery',(()=>{const x=C.rehome({...s,camera:{x:null,y:null,zoom:1,angle:0}});return x&&C.validSave(x.save)&&x.save.camera.x===0;})());
-  check('the camera never takes a position from a canvas with no size, and a bad view is never saved',/if\(!\(width>0&&height>0\)\)return;/.test(scene)&&/if\(!\['x','y','zoom'\]\.every\(k=>Number\.isFinite\(camera\[k\]\)\)\)camera=\{\.\.\.s\.camera\}/.test(v2));
+  check('the camera never takes a position from a canvas with no size, and a bad view is never saved',/if\(!\(width>0&&height>0\)\)return;/.test(scene)&&v2.includes('if(!validCamera(camera))camera={...s.camera}'));
+  for(const value of [{zoom:1.9},{angle:NaN},{x:Infinity},{y:null},{zoom:.54}]){
+    const invalid={...s,camera:{...s.camera,...value}};
+    check('invalid view is rejected and repairable',!C.validSave(invalid)&&C.validSave(C.rehome(invalid).save));
+  }
   check('a healthy camp needs no rescue, and a damaged one still goes to recovery',C.rehome(s)===null&&C.rehome({...stray,gems:-5})===null&&C.rehome(null)===null);
   check('the app keeps the camp as it was, and tells the child what went into the backpack',/state\.campRehomed=\{at:new Date\(\)\.toISOString\(\),items:fixed\.returned,original:state\.campV2\}/.test(html)&&/went back into your backpack/.test(html)&&/tell\(options\.notice\|\|/.test(v2));}
 

@@ -2,7 +2,7 @@
    No V1 inventory, coordinates, or currency are mutated by this experiment. */
 (function (root) {
   'use strict';
-  const COLS=12, ROWS=10;
+  const COLS=12, ROWS=10, MAX_OBJECTS=240;
   const guide=root.CampGuide||(typeof require==='function'?require('./camp-guide'):null);
   const content=root.CampContent||(typeof require==='function'?require('./camp-content'):null);
   // Every blueprint, including homes, lives in camp-content.js (one owner for costs, gates and upgrade chains).
@@ -57,13 +57,20 @@
       explorer:{x:6,y:7},camera:{x:0,y:0,zoom:1},harvested:[],projects:[],quality:'standard',calm:false,night:false,visits:0};
   }
   function freshExpedition(){const s=fresh();s.gems=30;s.wood=6;s.objects=s.objects.filter(o=>['tent','fire'].includes(o.type));s.inventory={path:4,fence:4,gate:1};s.openingIntro=true;return s;}
+  function validCamera(c){
+    return !!c&&Number.isFinite(c.x)&&Number.isFinite(c.y)&&Number.isFinite(c.zoom)&&
+      c.zoom>=.55&&c.zoom<=1.8&&(c.angle===undefined||Number.isFinite(c.angle));
+  }
   function validSave(s){
-    if(!s||![1,2,3].includes(s.v)||!Number.isInteger(s.revision)||!Number.isInteger(s.nextId)||s.nextId<1||!Array.isArray(s.objects)||s.objects.length>240)return false;
+    if(!s||![1,2,3].includes(s.v)||!Number.isInteger(s.revision)||!Number.isInteger(s.nextId)||s.nextId<1||!Array.isArray(s.objects)||s.objects.length>MAX_OBJECTS)return false;
     if(s.v>=2&&s.worldId!=='willowbrook-1')return false;
     if(!Number.isFinite(s.gems)||s.gems<0||!Number.isFinite(s.wood)||s.wood<0||!s.inventory||typeof s.inventory!=='object')return false;
-    if(!s.explorer||!worldInside(s.explorer.x,s.explorer.y)||!s.camera||!['x','y','zoom'].every(k=>Number.isFinite(s.camera[k]))||s.camera.zoom<.55||s.camera.zoom>1.8)return false;
-    if(s.camera.angle!==undefined&&!Number.isFinite(s.camera.angle))return false;
+    if(!s.explorer||!worldInside(s.explorer.x,s.explorer.y)||!validCamera(s.camera))return false;
     if(s.discoveries!==undefined&&(!Array.isArray(s.discoveries)||!s.discoveries.every(id=>discoveries.some(d=>d.id===id))))return false;
+    if(s.summitBeacon!==undefined&&typeof s.summitBeacon!=='boolean')return false;
+    if(s.lanternEarned!==undefined&&typeof s.lanternEarned!=='boolean')return false;
+    if(s.millStyle!==undefined&&(!s.millEarned||!['cedar','tide'].includes(s.millStyle)))return false;
+    if(s.lanternSite!==undefined&&(typeof s.lanternSite!=='string'||!s.lanternEarned||!Object.hasOwn(content.lanternSites,s.lanternSite)))return false;
     if(s.v===3){
       if(!['stone','fish','casts','mastered'].every(k=>Number.isInteger(s[k])&&s[k]>=0)||s.mastered>13||s.casts>3)return false;
       if(!Array.isArray(s.tools)||s.tools.some(t=>t!=='rod')||!Array.isArray(s.land)||s.land.some(id=>!content.zones.some(z=>z.id===id)))return false;
@@ -78,7 +85,7 @@
     if(s.campName!==undefined&&(typeof s.campName!=='string'||!validName(s.campName)))return false;
     if(s.orders!==undefined&&(!Number.isInteger(s.orders)||s.orders<0||s.orders>2))return false;
     const dayMap=v=>v===undefined||(v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length<=200&&Object.values(v).every(d=>Number.isInteger(d)&&d>=0&&d<1e6));
-    if(!dayMap(s.beds)||!dayMap(s.collected))return false;
+    if(!dayMap(s.beds)||!dayMap(s.pickedBeds)||!dayMap(s.collected))return false;
     // Desire lines: how many days the child has walked each grass cell (0.50).
     if(s.worn!==undefined&&(!s.worn||typeof s.worn!=='object'||Array.isArray(s.worn)||Object.keys(s.worn).length>400||!Object.entries(s.worn).every(([k,n])=>/^-?\d{1,3},-?\d{1,3}$/.test(k)&&Number.isInteger(n)&&n>=1&&n<=30)))return false;
     // A guardian's order being built: where its garden bed stands and its shape (0.53).
@@ -99,13 +106,20 @@
   function rehome(save){
     if(!save||typeof save!=='object'||validSave(save)||!Array.isArray(save.objects)||!save.inventory||typeof save.inventory!=='object')return null;
     const s=clone(save),returned=[];if(!s.explorer||!worldInside(s.explorer.x,s.explorer.y))s.explorer={x:6,y:7};
-    if(!s.camera||!['x','y','zoom'].every(k=>Number.isFinite(s.camera[k]))||s.camera.zoom<.55||s.camera.zoom>1.8||(s.camera.angle!==undefined&&!Number.isFinite(s.camera.angle)))s.camera={x:0,y:0,zoom:1,angle:0};
+    if(!validCamera(s.camera))s.camera={x:0,y:0,zoom:1,angle:0};
     for(let guard=0;guard<260;guard++){const o=s.objects.find(o=>o&&catalog[o.type]&&placementReason(s,o.type,o.x,o.y,o.r||0,o.id,false));if(!o)break;s.objects=s.objects.filter(p=>p!==o);s.inventory[o.type]=(s.inventory[o.type]||0)+1;returned.push(o.type);if(s.construction?.objectId===o.id)s.construction=null;}
     if(!validSave(s))return null;return {save:{...s,revision:s.revision+1},returned};
   }
+  // A zero product is fine. Sharing into zero stacks has no unique answer.
+  function fairShare(q){return q.a===0?{a:q.b||2,b:0}:q;}
   function migrateSave(save){
     if(!validSave(save))return null;
-    if(save.v===3)return save;
+    if(save.v===3){
+      const c=save.challenge;
+      if(c?.kind==='mill'&&c.questions[0].a===0)
+        return {...save,challenge:{...c,questions:c.questions.map(fairShare),retry:false,feedback:false}};
+      return save;
+    }
     return {...clone(save),v:3,worldId:'willowbrook-1',mastered:0,stone:0,fish:0,casts:3,tools:[],land:[],cleared:[],challenge:null,construction:null,qaProvision:0,discoveries:save.discoveries||[],camera:{...save.camera,angle:save.camera.angle||0}};
   }
   function route(s,from,to){
@@ -176,6 +190,15 @@
       const type=cmd.kind==='upgrade'&&o?catalog[o.type].next:cmd.kind==='move'&&o?o.type:cmd.type;
       d=catalog[type];if(!d||((cmd.kind==='move'||cmd.kind==='upgrade')&&!o))return {ok:false,message:'Select an available object'};
       if(cmd.kind!=='move'&&!((s.inventory[type]||0)>0)&&unlockReason(s,type))return {ok:false,message:unlockReason(s,type)};
+      if(s.order){
+        const bed=s.order,margin=type==='plot'?1:0;
+        const area={x:bed.x-margin,y:bed.y-margin,w:bed.cols+2*margin,h:bed.rows+2*margin};
+        if(overlaps(area,{x:cmd.x,y:cmd.y,...footprint(type,cmd.r||0)})||o?.type==='plot'&&overlaps(area,{...o,w:1,h:1}))
+          return {ok:false,message:'Finish your garden order first or choose another spot.'};
+        const reserved=(bed.rows-orderRows(s))*bed.cols;
+        if(!o&&s.objects.length+reserved>=MAX_OBJECTS)return {ok:false,message:'The remaining space is saved for your garden.'};
+        if(type==='plot'&&!o&&s.inventory.plot<=reserved)return {ok:false,message:'These seeds are saved for your garden.'};
+      }
       if(cmd.kind!=='move'&&s.construction)return {ok:false,message:'Finish the current building first'};
       const r=d.rotate?((Math.trunc(Number(cmd.r)||0)%4)+4)%4:0;
       const reason=placementReason(s,type,cmd.x,cmd.y,r,o&&o.id);if(reason)return {ok:false,message:reason};
@@ -188,8 +211,19 @@
       message=cmd.kind==='upgrade'?`${d.name} built!`:`${d.name} placed`;
     }else if(cmd.kind==='store'){
       if(!o)return {ok:false,message:'Select an object first'};
+      if(s.order&&o.type==='plot'&&overlaps({...s.order,w:s.order.cols,h:s.order.rows},{...o,w:1,h:1}))return {ok:false,message:'Finish counting this order before storing its plots.'};
       if(s.construction?.objectId===o.id)s.construction=null;
       s.objects=s.objects.filter(i=>i.id!==o.id);s.inventory[o.type]=(s.inventory[o.type]||0)+1;message=`${catalog[o.type].name} is in your backpack`;
+    }else if(cmd.kind==='mill-wheel'){
+      if(!s.millEarned||!['cedar','tide'].includes(cmd.style))return {ok:false,message:'Restore Splitwheel Mill to earn this wheel.'};
+      if(s.millStyle===cmd.style)return {ok:false,message:'That wheel is already turning.'};
+      s.millStyle=cmd.style;
+      message='The second wheel is turning! Millie can now cut 8 planks per order.';
+    }else if(cmd.kind==='light-trail'){
+      if(!s.lanternEarned||typeof cmd.site!=='string'||!Object.hasOwn(content.lanternSites,cmd.site))return {ok:false,message:'Help Sensei restore the courtyard first.'};
+      if(s.lanternSite===cmd.site)return {ok:false,message:'Your lights are already here.'};
+      s.lanternSite=cmd.site;
+      message='Four lanterns now light '+content.lanternSites[cmd.site].name+'!';
     }else if(cmd.kind==='gather'){
       if(!sources[cmd.source]||s.harvested.includes(cmd.source))return {ok:false,message:'All gathered here. A learning round brings more fallen wood.'};
       s.harvested.push(cmd.source);s.wood+=3;message='+3 wood! Nothing was cut down.';
@@ -220,18 +254,27 @@
       // An order is one fact as equal groups; Mara prefers crates that are neither empty nor missing.
       if(SINGLE.includes(kind)&&Array.isArray(cmd.questions)&&cmd.questions.length)cmd={...cmd,questions:[cmd.questions.find(q=>q&&q.a>0&&q.b>0)||cmd.questions[0]]};
       if(!Array.isArray(cmd.questions)||!(SINGLE.includes(kind)?[1]:[2,3]).includes(cmd.questions.length)||cmd.questions.some(q=>!Number.isInteger(q.a)||!Number.isInteger(q.b)||q.a<0||q.a>12||q.b<0||q.b>12))return {ok:false,message:'Review questions are unavailable'};
-      s.challenge={kind,target:target||null,questions:cmd.questions.map(q=>({a:q.a,b:q.b})),index:0,retry:false,feedback:false};message=kind==='order'?'One order for Mara, at your pace. Mistakes are for learning.':kind==='bake'?'One baking order for Bram. Take your time.':kind==='mill'?'Share the logs fairly. Take your time.':(cmd.questions.length===2?'Two':'Three')+' review facts, at your pace. Mistakes are for learning.';
+      s.challenge={kind,target:target||null,questions:cmd.questions.map(q=>kind==='mill'?fairShare({a:q.a,b:q.b}):{a:q.a,b:q.b}),index:0,retry:false,feedback:false};message=kind==='order'?'One order for Mara, at your pace. Mistakes are for learning.':kind==='bake'?'One baking order for Bram. Take your time.':kind==='mill'?'Share the logs fairly. Take your time.':(cmd.questions.length===2?'Two':'Three')+' review facts, at your pace. Mistakes are for learning.';
     }else if(cmd.kind==='solve-pattern'){
       const p=patterns(s).find(p=>p.key===cmd.key);if(!p||!mathable(p))return {ok:false,message:'That bed has changed. Build it again to count it.'};
       if(String(cmd.answer).trim()===''||!Number.isFinite(Number(cmd.answer)))return {ok:false,message:'Enter an answer'};
-      const correct=Number(cmd.answer)===p.count;reviewEvent={a:p.rows,b:p.cols,correct,firstTry:s.patternTry!==p.key};
+      const correct=Number(cmd.answer)===p.count;reviewEvent={a:p.rows,b:p.cols,correct,firstTry:s.patternTry!==p.key,activity:'array',modeled:true};
       if(!correct){s.patternTry=p.key;message=`Count it by rows: ${p.rows} rows of ${p.cols}. Try again.`;}
-      else{s.patternTry=null;s.solved=[...(s.solved||[]).filter(k=>k!==p.key),p.key].slice(-60);if(p.type==='plot'&&Number.isInteger(cmd.day))s.beds={...(s.beds||{}),[p.key]:cmd.day};const fact=`${p.type}:${Math.min(p.rows,p.cols)}x${Math.max(p.rows,p.cols)}`;
+      else{s.patternTry=null;s.solved=[...(s.solved||[]).filter(k=>k!==p.key),p.key].slice(-60);if(p.type==='plot'&&Number.isInteger(cmd.day)){s.beds={...(s.beds||{}),[p.key]:cmd.day};if(s.pickedBeds)delete s.pickedBeds[p.key];}const fact=`${p.type}:${Math.min(p.rows,p.cols)}x${Math.max(p.rows,p.cols)}`;
         message=`${p.rows} × ${p.cols} = ${p.count}!`;if(!(s.factsBuilt||[]).includes(fact)){s.factsBuilt=[...(s.factsBuilt||[]),fact].slice(-200);s.gems+=3;message+=' A new fact for your camp · +3 gems';}}
+    }else if(cmd.kind==='pack-bed'){
+      const p=patterns(s).find(p=>p.key===cmd.key&&p.type==='plot'&&s.solved?.includes(p.key));
+      if(!p||!Number.isInteger(cmd.day)||s.pickedBeds?.[p.key]!==cmd.day)return {ok:false,message:'Harvest this bed before packing it.'};
+      if(s.order&&p.x===s.order.x&&p.y===s.order.y)return {ok:false,message:'Deliver this garden before packing it.'};
+      if((s.inventory.plot||0)+p.count>10000)return {ok:false,message:'Make room in your backpack first.'};
+      s.objects=s.objects.filter(o=>o.type!=='plot'||o.x<p.x||o.x>=p.x+p.cols||o.y<p.y||o.y>=p.y+p.rows);
+      s.inventory.plot=(s.inventory.plot||0)+p.count;
+      s.solved=s.solved.filter(key=>key!==p.key);delete s.pickedBeds[p.key];if(s.beds)delete s.beds[p.key];
+      message=`${p.count} seed plots packed. Your fact stays in the album.`;
     }else if(cmd.kind==='harvest'){
       // Gather whatever is ready: one bed, one tree or hive, or everything at once.
       if(!Number.isInteger(cmd.day))return {ok:false,message:'Harvest needs today’s date'};const r=ready(s,cmd.day);let gems=0,beds=0,picks=0;
-      for(const p of r.beds){if(cmd.key&&cmd.key!==p.key)continue;gems+=bedYield(p);beds++;s.beds={...(s.beds||{}),[p.key]:cmd.day};}
+      for(const p of r.beds){if(cmd.key&&cmd.key!==p.key)continue;gems+=bedYield(p);beds++;s.pickedBeds={...(s.pickedBeds||{}),[p.key]:cmd.day};s.beds={...(s.beds||{}),[p.key]:cmd.day};}
       for(const o of r.daily){if(cmd.key&&cmd.key!==o.id)continue;gems+=catalog[o.type].daily;picks++;s.collected={...(s.collected||{}),[o.id]:cmd.day};}
       if(!beds&&!picks)return {ok:false,message:cmd.key?'Not ready yet. Come back tomorrow.':'Nothing is ready yet. Come back tomorrow.'};
       const one=r.daily.filter(o=>!cmd.key||cmd.key===o.id);const what=picks===1?`your ${catalog[one[0].type].name.toLowerCase()}`:`${picks} trees and hives`;
@@ -241,8 +284,9 @@
       // Begin a guardian's order: choose its place and make sure there are enough seed plots (a gift, once per order).
       const f=cmd.family,each=cmd.each;if(!Number.isInteger(f)||f<2||f>12||!Number.isInteger(each)||each<2||each>12||typeof cmd.day!=='string'||cmd.day.length>12)return {ok:false,message:'Choose a guardian order'};
       const key=`${cmd.day}:${f}:${each}`;
-      if(s.order?.key!==key){const spot=orderSpot(s,f,each,cmd.home===true);if(!spot)return {ok:false,message:'There is no room for this bed yet. Clear some space in Willow Fields.'};
-        s.order={key,x:spot.x,y:spot.y,rows:f,cols:each};s.inventory.plot=Math.max(s.inventory.plot||0,f*each);}
+      if(s.order&&s.order.key!==key)return {ok:false,message:'Finish the garden you started first.'};
+      if(s.order?.key!==key){const spot=orderSpot(s,f,each,cmd.home===true,cmd.side);if(!spot)return {ok:false,message:'There is no room for this bed yet. Clear some space in Willow Fields.'};
+        s.order={key,x:spot.x,y:spot.y,rows:f,cols:each,first:cmd.home===true};s.inventory.plot=Math.max(s.inventory.plot||0,f*each);}
       message=`${f} rows of ${each}: plant one row at a time.`;
     }else if(cmd.kind==='order-row'){
       const o=s.order;if(!o)return {ok:false,message:'Start a guardian order first'};const n=orderRows(s);if(n>=o.rows)return {ok:false,message:'Every row is planted. Count your bed!'};
@@ -262,10 +306,10 @@
     }else if(cmd.kind==='answer-activity'){
       const c=s.challenge;if(!c)return {ok:false,message:'Start a review activity first'};const q=c.questions[c.index],correct=Number(cmd.answer)===(c.kind==='mill'?q.b:q.a*q.b);
       if(String(cmd.answer).trim()===''||!Number.isFinite(Number(cmd.answer)))return {ok:false,message:'Enter an answer'};
-      reviewEvent={...q,correct,firstTry:!c.retry};if(!correct){c.retry=true;c.feedback=true;message='Let’s build the groups together. Try this one again.';}
-      else{c.index++;c.retry=false;c.feedback=false;message='That’s it!';if(c.index===c.questions.length){if(c.kind==='fish'){s.fish++;s.casts--;message='Fish caught! Trade it for gems or stone in town.';}else if(c.kind==='stone'){s.stone+=6;s.casts--;message='+6 river stones for your walls and cottage.';}else if(c.kind==='bake'){s.gems+=6;s.bakes=0;message='Fresh buns! Bram pays 6 gems.';}else if(c.kind==='mill'){s.wood+=5;s.mills=0;message='Fair shares! Millie gives you 5 planks of wood.';}else if(c.kind==='order'){s.gems+=5;s.wood+=2;s.orders=Math.max(0,(s.orders??2)-1);message='Order packed! Mara pays 5 gems and 2 wood.';}else if(c.kind==='tree'){s.cleared.push(c.target);s.wood+=6;message='+6 wood. This tree is cleared.';}else{const z=content.zones.find(z=>z.id===c.target);s.land.push(c.target);const t=forest.find(t=>content.inZone(z,Math.floor(t.x),Math.floor(t.z))&&treePresent(s,t));if(t)s.cleared.push(treeKey(t));s.wood+=6;message=z.name+' is now buildable! +6 wood. Keep or clear its remaining trees.';}s.challenge=null;}}
+      reviewEvent={...q,correct,firstTry:!c.retry,operation:c.kind==='mill'?'divide':'multiply',activity:c.kind,modeled:['bake','order'].includes(c.kind)&&q.a*q.b>0};if(!correct){c.retry=true;c.feedback=true;message='Let’s build the groups together. Try this one again.';}
+      else{c.index++;c.retry=false;c.feedback=false;message='That’s it!';if(c.index===c.questions.length){if(c.kind==='fish'){s.fish++;s.casts--;message='Fish caught! Trade it for gems or stone in town.';}else if(c.kind==='stone'){s.stone+=6;s.casts--;message='+6 river stones for your walls and cottage.';}else if(c.kind==='bake'){s.gems+=6;s.bakes=0;message='Fresh buns! Bram pays 6 gems.';}else if(c.kind==='mill'){const planks=s.millStyle?8:5;s.wood+=planks;s.mills=0;message='Fair shares! Millie gives you '+planks+' planks of wood.';}else if(c.kind==='order'){s.gems+=5;s.wood+=2;s.orders=Math.max(0,(s.orders??2)-1);message='Order packed! Mara pays 5 gems and 2 wood.';}else if(c.kind==='tree'){s.cleared.push(c.target);s.wood+=6;message='+6 wood. This tree is cleared.';}else{const z=content.zones.find(z=>z.id===c.target);s.land.push(c.target);const t=forest.find(t=>content.inZone(z,Math.floor(t.x),Math.floor(t.z))&&treePresent(s,t));if(t)s.cleared.push(treeKey(t));s.wood+=6;message=z.name+' is now buildable! +6 wood. Keep or clear its remaining trees.';}s.challenge=null;}}
     }else return {ok:false,message:'Unknown camp action'};
-    if(s.objects.length>240)return {ok:false,message:'Store an object before adding more to this camp'};
+    if(s.objects.length>MAX_OBJECTS)return {ok:false,message:'Store an object before adding more to this camp'};
     for(const g of goals)if(!s.projects.includes(g.id)&&g.progress(s)>=g.target){s.projects.push(g.id);s.gems+=g.reward;message+=` ${g.name} complete · +${g.reward} gems!`;}
     s.revision++;return {ok:true,save:s,message,reviewEvent};
   }
@@ -284,12 +328,20 @@
   function requestMet(save,f,each){const ps=patterns(save);if(f>=2&&Number.isInteger(each)&&each>=2)return ps.some(p=>p.type==='plot'&&((p.rows===f&&p.cols===each)||(p.rows===each&&p.cols===f)));return f===0?ps.some(p=>p.type==='deck'&&p.rows>=2&&p.cols>=2):f===1?ps.some(p=>p.type==='plot'&&Math.min(p.rows,p.cols)===1&&p.count>=3):ps.some(p=>p.type==='plot'&&((p.rows===f&&p.cols>=2)||(p.cols===f&&p.rows>=2)));}
   /* ---------- guardian orders (0.53): the maths is built in the world, one equal group at a time ---------- */
   // A free place for a bed of rows × cols with a clear border, so it never joins another bed: Willow Fields first, then the home meadow.
-  function orderSpot(save,rows,cols,home=false){const plots=new Set(save.objects.filter(o=>o.type==='plot').map(o=>o.x+','+o.y)),f=content.zones.find(z=>z.id==='fields');
+  function fitOrder(save,rows,cols){
+    if(requestMet(save,rows,cols))return cols;
+    for(let n=cols;n>=2;n--)if(orderSpot(save,rows,n))return n;
+    return null;
+  }
+  function orderSpot(save,rows,cols,home=false,side='west'){
+    if(save.objects.length+rows*cols>MAX_OBJECTS)return null;
+    const plots=new Set(save.objects.filter(o=>o.type==='plot').map(o=>o.x+','+o.y)),f=content.zones.find(z=>z.id==='fields');
     const field=f&&buildable(save,f.x,f.y)?[{x:f.x,y:f.y,w:f.w,h:f.h}]:[],meadow=[{x:0,y:0,w:COLS,h:ROWS}],areas=home?[...meadow,...field]:[...field,...meadow];
     // Prefer a spot one step in from the edge; use the edge itself only when the bed needs the room.
     for(const inset of [1,0])for(const a of areas)for(let y=a.y+inset;y+rows<=a.y+a.h-inset;y++)for(let x=a.x+inset;x+cols<=a.x+a.w-inset;x++){let ok=true;
-      for(let dy=-1;dy<=rows&&ok;dy++)for(let dx=-1;dx<=cols&&ok;dx++){const cx=x+dx,cy=y+dy,inner=dx>=0&&dy>=0&&dx<cols&&dy<rows;if(plots.has(cx+','+cy)||(inner&&placementReason(save,'plot',cx,cy,0,null,false)))ok=false;}
-      if(ok)return {x,y};}
+      const start=side==='east'?2*a.x+a.w-x-cols:x;
+      for(let dy=-1;dy<=rows&&ok;dy++)for(let dx=-1;dx<=cols&&ok;dx++){const cx=start+dx,cy=y+dy,inner=dx>=0&&dy>=0&&dx<cols&&dy<rows;if(plots.has(cx+','+cy)||(inner&&placementReason(save,'plot',cx,cy,0,null,false)))ok=false;}
+      if(ok)return {x:start,y};}
     return null;}
   // Rows of the order planted so far, counted from the top; a row counts only when it is whole.
   function orderRows(save){const o=save.order;if(!o)return 0;const plots=new Set(save.objects.filter(p=>p.type==='plot').map(p=>p.x+','+p.y));let n=0;
@@ -304,7 +356,7 @@
   function mount(host,options){
     const {getSave,setSave,profileId,avatar,onExit,onPractice}=options;
     let paused=true,recovery=null,loadTimer=0;
-    let s=getSave();if(validSave(s)){s={...s,visits:(s.visits||0)+1};setSave(s);}
+    let s=migrateSave(getSave())||getSave();if(validSave(s)){s={...s,visits:(s.visits||0)+1};setSave(s);}
     let pattern=null,requestTold=false;const skippedPatterns=new Set();const today=Number.isInteger(options.today)?options.today:null;
     let disposed=false,mode='explore',panel=s.openingIntro?'welcome':null,selected=null,preview=null,undo=null,undoStack=[],pendingActivity=null;
     if(!s.openingIntro&&today!==null&&s.todaySeen!==today&&validSave(s))panel='today';
@@ -325,8 +377,10 @@
     function recoveryBanner(){const el=host.querySelector('.cv2-recovery-banner');el.innerHTML=recovery?'<span>'+ (recovery.code==='loading-timeout'?'The woodland took too long to open.':recovery.code==='context-lost'?'The graphics view paused.':'3D is unavailable right now.')+'</span><button data-action="help">Fix camp</button>':'';}
     function fail(code,error){if(disposed)return;clearTimeout(loadTimer);cancelAnimationFrame(raf);raf=0;paused=true;walking=[];onArrive=null;building=null;pointers.clear();gesture=null;recovery={code,detail:String(error?.message||error||code).slice(0,300),time:new Date().toISOString(),quality:s.quality,objects:s.objects.length};options.onDiagnostic?.(recovery);if(code!=='context-lost'){const old=scene;scene=null;try{old?.dispose();}catch{}}host.classList.add('cv2-no-webgl');canvas.setAttribute('aria-label','Camp graphics paused. Use Camp help to restart, or use Backpack controls.');if(!['welcome','order','first-done','pattern'].includes(panel))panel='bag';recoveryBanner();ui();tell('Your saved camp is safe. Open Fix camp to restart the graphics.');}
     function commit(next){if(disposed||options.currentProfileId()!==profileId)return false;s=next;setSave(next);dirty=true;return true;}
-    function persistView(){if(disposed)return;if(!['x','y','zoom'].every(k=>Number.isFinite(camera[k])))camera={...s.camera};commit({...s,camera:{...camera},explorer:{x:Math.round(explorer.x),y:Math.round(explorer.y)}});}
-    function act(cmd){explorer={x:Math.round(explorer.x),y:Math.round(explorer.y)};persistView();const before=clone(s),r=command(s,{...cmd,revision:s.revision},{tester:options.tester});if(!r.ok){tell(r.message);return false;}if(!commit(r.save))return false;if(cmd.kind==='finish-build'){if(undoStack.length)undoStack[undoStack.length-1].revision=s.revision;}else if(['place','move','upgrade','store','paint'].includes(cmd.kind)){undoStack.push({before,revision:s.revision});undoStack=undoStack.slice(-12);}else undoStack=[];undo=undoStack[undoStack.length-1]||null;preview=null;selected=null;walking=[];onArrive=null;seated=null;building=null;activity='';if(r.reviewEvent)options.onReview?.(r.reviewEvent);
+    function persistView(){if(disposed)return;if(!validCamera(camera))camera={...s.camera};commit({...s,camera:{...camera},explorer:{x:Math.round(explorer.x),y:Math.round(explorer.y)}});}
+    function act(cmd){explorer={x:Math.round(explorer.x),y:Math.round(explorer.y)};persistView();const before=clone(s),r=command(s,{...cmd,revision:s.revision},{tester:options.tester});if(!r.ok){tell(r.message);return false;}if(!commit(r.save))return false;if(cmd.kind==='finish-build'){if(undoStack.length)undoStack[undoStack.length-1].revision=s.revision;}else if(['place','move','upgrade','store','paint','pack-bed'].includes(cmd.kind)){undoStack.push({before,revision:s.revision});undoStack=undoStack.slice(-12);}else undoStack=[];undo=undoStack[undoStack.length-1]||null;preview=null;selected=null;walking=[];onArrive=null;seated=null;building=null;activity='';if(r.reviewEvent)options.onReview?.(r.reviewEvent);
+      if(['place','move','paint','upgrade','order-row','claim-request','harvest','light-trail','mill-wheel'].includes(cmd.kind))options.onBuild?.();
+      if(cmd.kind==='claim-request'&&options.request?.first)options.onGardenDelivered?.();
       if(['place','upgrade'].includes(cmd.kind)){const f=footprint(s.objects.find(o=>o.x===cmd.x&&o.y===cmd.y)?.type||cmd.type||'path',cmd.r||0);scene?.celebrate?.(cmd.x+f.w/2,cmd.y+f.h/2);options.onSound?.('build');}
       else if((cmd.kind==='solve-pattern'&&r.reviewEvent?.correct)||cmd.kind==='claim-request')options.onSound?.('fact');
       else if(cmd.kind==='answer-activity'&&r.reviewEvent?.correct&&!s.challenge)options.onSound?.('coin');
@@ -347,13 +401,14 @@
       host.querySelector('.cv2-hint').textContent=preview?(preview.brush?'Build brush · tap squares to place · drag to pan':'Tap ground to preview. Confirm when it fits.'):(s.visits||0)>3?'':mode==='explore'?'Tap to walk · drag to pan · pinch to zoom':'Tap an object to edit, or choose something to build';
       let html='';
       if(panel==='help')html=recoveryMarkup();
-      else if(s.challenge){const c=s.challenge,q=c.questions[c.index];html='<section class="cv2-card cv2-review" aria-label="Woodland review"><small>'+({fish:'FISHING',stone:'RIVER STONES',tree:'TREE CLEARING',land:'NEW LAND',order:'MARA’S ORDER',bake:'HONEYCRUST BAKERY',mill:'WILLOW WATERMILL'}[c.kind])+' · '+c.index+'/'+c.questions.length+' complete · No timer</small>'+(['order','bake','mill'].includes(c.kind)?jobPrompt(c.kind,q):'<h2>'+q.a+' × '+q.b+' = ?</h2>')+'<label for="camp-review-answer">Your answer</label><div class="cv2-review-entry"><input id="camp-review-answer" inputmode="numeric" autocomplete="off" maxlength="3" aria-label="Review answer"><button class="primary" data-action="answer-review">Check answer</button></div>'+ (c.feedback?'<p>Let’s see the groups. Your completed steps are safe.</p>'+root.MathVisuals.render(q.a,q.b):(c.kind==='order'?'<p>Mara pays 5 gems and 2 wood. Take the time you need.</p>':c.kind==='bake'?'<p>Bram pays 6 gems. Take the time you need.</p>':c.kind==='mill'?'<p>Millie gives 5 wood. Take the time you need.</p>':'<p>Two review facts earn useful supplies. Take the time you need.</p>'))+'<button data-action="leave-review">Leave activity</button></section>';}
+      else if(s.challenge){const c=s.challenge,q=c.questions[c.index];html='<section class="cv2-card cv2-review" aria-label="Woodland review"><small>'+({fish:'FISHING',stone:'RIVER STONES',tree:'TREE CLEARING',land:'NEW LAND',order:'MARA’S ORDER',bake:'HONEYCRUST BAKERY',mill:'WILLOW WATERMILL'}[c.kind])+' · '+c.index+'/'+c.questions.length+' complete · No timer</small>'+(['order','bake','mill'].includes(c.kind)?jobPrompt(c.kind,q):'<h2>'+q.a+' × '+q.b+' = ?</h2>')+'<label for="camp-review-answer">Your answer</label><div class="cv2-review-entry"><input id="camp-review-answer" inputmode="numeric" autocomplete="off" maxlength="3" aria-label="Review answer"><button class="primary" data-action="answer-review">Check answer</button></div>'+ (c.feedback?'<p>Let’s see the groups. Your completed steps are safe.</p>'+root.MathVisuals.render(q.a,q.b):(c.kind==='order'?'<p>Mara pays 5 gems and 2 wood. Take the time you need.</p>':c.kind==='bake'?'<p>Bram pays 6 gems. Take the time you need.</p>':c.kind==='mill'?'<p>Millie gives '+(s.millStyle?8:5)+' wood. Take the time you need.</p>':'<p>Two review facts earn useful supplies. Take the time you need.</p>'))+'<button data-action="leave-review">Leave activity</button></section>';}
+      else if(panel==='lanterns')html=lanternPanel();
       else if(panel==='land')html=guide.land(s,content);
       else if(panel==='upgrades')html=guide.upgrades(s,catalog,thumb,unlockReason,options.goalMarkup?.()||'');
       else if(panel==='welcome')html=options.request?.first?firstWelcome():guide.welcome(s);
       else if(panel==='order')html=orderMarkup();
       else if(panel==='first-done')html=firstDoneMarkup();
-      else if(!panel&&!preview&&!selected&&!pendingActivity&&(s.arrivals||[]).some(a=>catalog[a.type]))html=arrivalsMarkup();
+      else if(!beaconView&&!panel&&!preview&&!selected&&!pendingActivity&&(s.arrivals||[]).some(a=>catalog[a.type]))html=arrivalsMarkup();
       else if(panel==='pattern')html=patternMarkup()||(panel=null,'');
       else if(panel==='today')html=todayMarkup();
       else if(panel==='postcard')html=postcardMarkup();
@@ -369,10 +424,10 @@
         html+='</section>';
       }else if(panel==='place-info'){html=placeMarkup(selectedGuardian);
       }else if(panel==='goal-supplies'){
-        html='<section class="cv2-card cv2-tray" aria-label="Supplies for my project"><div class="cv2-tray-title"><h2>One step closer to your project</h2><button data-action="close" aria-label="Close camp panel">×</button></div>'+ (options.goalMarkup?.()||'')+'<p>Learning adventures earn gems and refresh these fallen wood piles. The store trades earned gems or fish for supplies.</p><div class="cv2-object-list">'+sources.map((p,i)=>'<button data-source="'+i+'" '+(s.harvested.includes(i)?'disabled':'')+'>'+(s.harvested.includes(i)?'Already gathered':'Gather 3 wood')+'<small>Wood pile '+(i+1)+'</small></button>').join('')+'<button data-location="store">Visit the supply store<small>Wood and stone, bought with earned supplies</small></button><button data-action="practice">Earn supplies in a learning adventure</button></div></section>';
-      }else if(panel==='river'){html='<section class="cv2-card cv2-tray" aria-label="River trip"><div class="cv2-tray-title"><div><small>WILLOWBROOK RIVER · '+s.casts+' TRIPS LEFT</small><h2>What will you gather?</h2></div><button data-action="close" aria-label="Close camp panel">×</button></div><p>Each trip is two review facts. A learning adventure brings three more trips.</p><div class="cv2-object-list"><button data-river="fish" '+(s.tools.includes('rod')&&s.casts>0?'':'disabled')+'>Go fishing<small>'+(s.tools.includes('rod')?'1 fish · trade for stone or gems':'Needs a fishing rod from the store')+'</small></button><button data-river="stone" '+(s.casts>0?'':'disabled')+'>Collect river stones<small>+4 stone</small></button></div></section>';}
+        html='<section class="cv2-card cv2-tray" aria-label="Supplies for my project"><div class="cv2-tray-title"><h2>One step closer to your project</h2><button data-action="close" aria-label="Close camp panel">×</button></div>'+ (options.goalMarkup?.()||'')+'<p>Learning adventures earn gems and refresh these fallen wood piles. The store trades earned gems or fish for supplies.</p><div class="cv2-object-list">'+sources.map((p,i)=>'<button data-source="'+i+'" '+(s.harvested.includes(i)?'disabled':'')+'>'+(s.harvested.includes(i)?'Already gathered':'Gather 3 wood')+'<small>Wood pile '+(i+1)+'</small></button>').join('')+'<button data-location="store">Visit the supply store<small>Fishing rods and fish trades</small></button><button data-action="practice">Earn supplies in a learning adventure</button></div></section>';
+      }else if(panel==='river'){html='<section class="cv2-card cv2-tray" aria-label="River trip"><div class="cv2-tray-title"><div><small>WILLOWBROOK RIVER · '+s.casts+' TRIPS LEFT</small><h2>What will you gather?</h2></div><button data-action="close" aria-label="Close camp panel">×</button></div><p>Each trip is two review facts. A learning adventure brings three more trips.</p><div class="cv2-object-list"><button data-river="fish" '+(s.tools.includes('rod')&&s.casts>0?'':'disabled')+'>Go fishing<small>'+(s.tools.includes('rod')?'1 fish · trade for stone or gems':'Needs a fishing rod from the store')+'</small></button><button data-river="stone" '+(s.casts>0?'':'disabled')+'>Collect river stones<small>+6 stone</small></button></div></section>';}
       else if(panel==='store'){
-        html='<section class="cv2-card cv2-tray" aria-label="Camp supply store"><div class="cv2-tray-title"><div><small>WILLOWBROOK VILLAGE</small><h2>Mara’s Supply Store</h2></div><button data-action="close" aria-label="Close camp panel">×</button></div>'+villagerSays('store')+'<p>Wood comes from your land and stone from the river. Trade fish here, or buy tools with gems.</p><div class="cv2-object-list"><button data-order="1" '+((s.orders??2)>0?'':'disabled')+'>Pack today’s order<small>'+((s.orders??2)>0?(s.orders??2)+' left · pays 5 gems + 2 wood':'More orders after your next learning adventure')+'</small></button>'+Object.entries(content.offers).map(([id,o])=>'<button data-buy="'+id+'" '+(o.tool&&s.tools.includes(o.tool)?'disabled':'')+'>'+o.name+'<small>'+(o.tool&&s.tools.includes(o.tool)?'Owned':o.fishCost?'1 fish':o.price+' gems'+(o.woodCost?' + '+o.woodCost+' wood':'')+(o.need?' · '+o.need+' families':''))+'</small></button>').join('')+'</div></section>';
+        html='<section class="cv2-card cv2-tray" aria-label="Camp supply store"><div class="cv2-tray-title"><div><small>WILLOWBROOK VILLAGE</small><h2>Mara’s Supply Store</h2></div><button data-action="close" aria-label="Close camp panel">×</button></div>'+villagerSays('store')+'<p>Wood comes from your land and stone from the river. Trade fish here, or buy tools with gems.</p><div class="cv2-object-list"><button data-order="1" '+((s.orders??2)>0?'':'disabled')+'>Pack today’s order<small>'+((s.orders??2)>0?(s.orders??2)+' left · pays 5 gems + 2 wood':'More orders after your next learning adventure')+'</small></button>'+Object.entries(content.offers).map(([id,o])=>'<button data-buy="'+id+'" '+(o.tool&&s.tools.includes(o.tool)?'disabled':'')+'>'+o.name+'<small>'+(o.tool&&s.tools.includes(o.tool)?'Owned':o.fishCost?'1 fish':o.price+' gems'+(o.woodCost?' + '+o.woodCost+' wood':'')+(o.need?' · '+o.need+' Realm Challenges':''))+'</small></button>').join('')+'</div></section>';
       }else if(focusedPanel()){
         html=`<section class="cv2-card cv2-tray" aria-label="${panel==='build'?'Build catalogue':panel==='bag'?'Backpack and objects':'Camp journal'}"><div class="cv2-tray-title"><div><small>${panel==='journal'?'YOUR NEXT LITTLE ADVENTURE':'MAKE IT YOURS'}</small><h2>${panel==='build'?'What will you build?':panel==='bag'?'Your camp backpack':'Camp journal'}</h2></div><button data-action="close" aria-label="Close camp panel">×</button></div>`;
         // Land and home upgrades live with building and planning, keeping the first view clear.
@@ -380,19 +435,22 @@
         if(panel==='build'||panel==='bag'){
           if(panel==='build')html+='<div class="cv2-categories">'+[['all','All'],['home','Homes'],['wall','Defenses'],['path','Paths'],['nature','Nature']].map(([id,label])=>'<button data-category="'+id+'" aria-pressed="'+(category===id)+'">'+label+'</button>').join('')+'</div>';
           html+=`<p class="cv2-sub">${panel==='build'?'Gems build. Fallen wood helps. Moving things is always free.':'Stored items are free to place. Select an object below to move or use it.'}</p><div class="cv2-catalogue">`;
-          for(const [type,d] of Object.entries(catalog).filter(([type,d])=>panel==='bag'?(s.inventory[type]||0)>0:d.kitOnly?(s.inventory[type]||0)>0&&(category==='all'||category==='nature'):category==='all'||category==='wall'&&(d.connect==='wall'||['tower','moat','drawbridge'].includes(type))||category==='path'&&(d.connect==='path'||type==='deck')||category==='home'&&(d.w*d.h>=4&&type!=='pine')||category==='nature'&&['plot','pine','feeder','flowerbed','well','stonewell','fire','bench','lantern'].includes(type))){const locked=unlockReason(s,type)&&!(s.inventory[type]>0);html+=`<button data-type="${type}" ${locked?'disabled':''}>${thumb(type)}<strong>${d.name}</strong><small>${locked?'🔒 '+d.need+' families':s.inventory[type]>0?`${s.inventory[type]} in backpack`:`💎 ${d.price}${d.wood?' · '+d.wood+' wood':''}${d.stone?' · '+d.stone+' stone':''}`}</small></button>`;}
+          for(const [type,d] of Object.entries(catalog).filter(([type,d])=>panel==='bag'?(s.inventory[type]||0)>0:d.kitOnly?(s.inventory[type]||0)>0&&(category==='all'||category==='nature'):category==='all'||category==='wall'&&(d.connect==='wall'||['tower','moat','drawbridge'].includes(type))||category==='path'&&(d.connect==='path'||type==='deck')||category==='home'&&(d.w*d.h>=4&&type!=='pine')||category==='nature'&&['plot','pine','feeder','flowerbed','well','stonewell','fire','bench','lantern'].includes(type))){const locked=unlockReason(s,type)&&!(s.inventory[type]>0);html+=`<button data-type="${type}" ${locked?'disabled':''}>${thumb(type)}<strong>${d.name}</strong><small>${locked?'🔒 '+d.need+' Realm Challenges':s.inventory[type]>0?`${s.inventory[type]} in backpack`:`💎 ${d.price}${d.wood?' · '+d.wood+' wood':''}${d.stone?' · '+d.stone+' stone':''}`}</small></button>`;}
           html+='</div>';
           if(panel==='bag')html+=`<h3>In your clearing</h3><div class="cv2-object-list">${s.objects.map(o=>`<button data-select="${esc(o.id)}">${catalog[o.type].name}<small>${placeName(o.x,o.y)}</small></button>`).join('')}</div>`;
         }else{
-          html+=requestMarkup()+(options.goalMarkup?.()||'');
-          html+='<div class="cv2-destinations">'+content.locations.filter(p=>!['store','fish'].includes(p.id)).map(p=>'<button data-location="'+p.id+'">'+p.name+'<small>'+ (p.id==='sanctuary'?guardians.filter(g=>g.defeated).length+'/13 guardians welcomed':'Walk there with your buddy')+'</small></button>').join('')+'</div><div class="cv2-object-list"><button data-location="store">Visit the supply store<small>Across Willow Bridge</small></button><button data-location="fish">Go fishing<small>'+(s.tools.includes('rod')?s.casts+' catches before your next learning adventure':'Buy a rod in town · 2 families')+'</small></button></div><h3>Your camp journey · '+s.mastered+'/13 families</h3><p>'+ (content.milestones[s.mastered]?'Next: '+content.milestones[s.mastered]:'Your fortress toolkit is complete. Build your own way.')+'</p><h3>More room to build</h3><div class="cv2-object-list">'+content.zones.map(z=>'<button data-land="'+z.id+'" '+(s.mastered<z.need?'disabled':'')+'>'+z.name+'<small>'+(s.land.includes(z.id)?'Open · '+z.w+' × '+z.h:s.mastered<z.need?'Unlock: '+z.need+' families':'Review 2 facts to open '+z.w+' × '+z.h)+'</small></button>').join('')+'</div><h3>Forest trees</h3><div class="cv2-object-list">'+forest.filter(t=>treePresent(s,t)&&worldInside(Math.floor(t.x),Math.floor(t.z))).sort((a,b)=>Math.hypot(a.x-explorer.x,a.z-explorer.y)-Math.hypot(b.x-explorer.x,b.z-explorer.y)).slice(0,6).map(t=>'<button data-tree="'+treeKey(t)+'">Clear a tree · +6 wood<small>'+placeName(Math.floor(t.x),Math.floor(t.z))+' · two review facts'+(buildable(s,Math.floor(t.x),Math.floor(t.z))?'':' · land stays locked')+'</small></button>').join('')+'</div>'+(options.tester?'<button data-action="refill">Refill Summit Tester supplies</button>':'');
+          if(s.summitBeacon)html+='<button class="cv2-trail-link" data-action="beacon">Visit my summit beacon</button>';
+          if(s.millEarned)html+='<button class="cv2-trail-link" data-action="mill-view">Willow Watermill<small>'+(s.millStyle?'Visit your twin wheels':'Build a second wheel · free')+'</small></button>';
+          if(s.lanternEarned)html+=`<button class="cv2-trail-link" data-action="lanterns">Sensei’s Lantern Trail<small>${s.lanternSite?'Visit '+content.lanternSites[s.lanternSite].name:'Choose a home for four lights'}</small></button>`;
+          html+='<h3>Today</h3>'+requestMarkup()+'<h3>My projects</h3>'+(options.goalMarkup?.()||'')+'<h3>Places</h3>';
+          html+='<div class="cv2-destinations">'+content.locations.filter(p=>!['store','fish'].includes(p.id)).map(p=>'<button data-location="'+p.id+'">'+p.name+'<small>'+ (p.id==='sanctuary'?guardians.filter(g=>g.defeated).length+'/13 guardians welcomed':'Walk there with your buddy')+'</small></button>').join('')+'</div><div class="cv2-object-list"><button data-location="store">Visit the supply store<small>Across Willow Bridge</small></button><button data-location="fish">Go fishing<small>'+(s.tools.includes('rod')?s.casts+' catches before your next learning adventure':'Buy a rod in town · 2 Realm Challenges')+'</small></button></div><h3>Your camp journey · '+s.mastered+'/13 Realm Challenges</h3><p>'+ (content.milestones[s.mastered]?'Next: '+content.milestones[s.mastered]:'Your fortress toolkit is complete. Build your own way.')+'</p><h3>More room to build</h3><div class="cv2-object-list">'+content.zones.map(z=>'<button data-land="'+z.id+'" '+(s.mastered<z.need?'disabled':'')+'>'+z.name+'<small>'+(s.land.includes(z.id)?'Open · '+z.w+' × '+z.h:s.mastered<z.need?'Unlock: '+z.need+' families':'Review 2 facts to open '+z.w+' × '+z.h)+'</small></button>').join('')+'</div><h3>Forest trees</h3><div class="cv2-object-list">'+forest.filter(t=>treePresent(s,t)&&worldInside(Math.floor(t.x),Math.floor(t.z))).sort((a,b)=>Math.hypot(a.x-explorer.x,a.z-explorer.y)-Math.hypot(b.x-explorer.x,b.z-explorer.y)).slice(0,6).map(t=>'<button data-tree="'+treeKey(t)+'">Clear a tree · +6 wood<small>'+placeName(Math.floor(t.x),Math.floor(t.z))+' · two review facts'+(buildable(s,Math.floor(t.x),Math.floor(t.z))?'':' · land stays locked')+'</small></button>').join('')+'</div>'+(options.tester?'<button data-action="refill">Refill Summit Tester supplies</button>':'');
           html+='<h3>Your expedition team</h3><p>Your friendships are permanent. These companions also join your learning adventures.</p><div class="cv2-team">'+(options.companions||[]).map(friend=>'<button data-companion="'+esc(friend.key)+'"><img src="'+esc(friend.art)+'" alt=""><span>'+esc(friend.name)+'</span></button>').join('')+'</div>'+(!(options.companions||[]).length?'<p>Add a caught creature from the Field Guide to your team.</p>':'');
           html+=`<h3>Beyond the clearing</h3><div class="cv2-object-list">${discoveries.map(d=>`<button data-discovery="${d.id}">${(s.discoveries||[]).includes(d.id)?'✓ ':'◇ '}${d.name}<small>Walk there with your buddy</small></button>`).join('')}</div>`;
           html+=goals.map(g=>`<div class="cv2-goal"><span>${s.projects.includes(g.id)?'✓':'◇'}</span><div><strong>${g.name}</strong><p>${g.text}</p><progress max="${g.target}" value="${Math.min(g.target,g.progress(s))}" aria-label="${g.name}"></progress><small>${s.projects.includes(g.id)?'Completed':`${Math.min(g.target,g.progress(s))}/${g.target} · reward ${g.reward} gems`}</small></div></div>`).join('');
           html+=`<h3>Fallen wood</h3><div class="cv2-object-list">${sources.map((p,i)=>`<button data-source="${i}" ${s.harvested.includes(i)?'disabled':''}>${s.harvested.includes(i)?'Gathered':'Gather 3 wood'}<small>Wood pile ${i+1}</small></button>`).join('')}</div><div class="cv2-note"><strong>A place to return to, at your pace.</strong><p>Your starting kit is yours to keep. Open Upgrades to see how your home can grow. A finished learning round earns camp gems and brings more fallen wood. Your earlier camp collection is preserved in Parents. Fences are for creative play; nothing attacks or damages this clearing.</p></div><button class="primary" data-action="practice">A short learning adventure →</button><div class="cv2-settings"><button data-action="calm" aria-pressed="${!!s.calm}">Gentle motion: ${s.calm?'on':'off'}</button><button data-action="quality" aria-pressed="${s.quality==='low'}">Low power: ${s.quality==='low'?'on':'off'}</button><button data-action="night" aria-pressed="${!!s.night}">${s.night?'Moonlit':'Morning'} scenery</button>${options.onToggleSound?`<button data-action="sounds" aria-pressed="${!!options.soundOn?.()}">Camp sounds: ${options.soundOn?.()?'on':'off'}</button>`:''}</div><h3>Make it yours</h3><div class="cv2-name"><label for="camp-name">Name your camp</label><div class="cv2-review-entry"><input id="camp-name" maxlength="24" autocomplete="off" value="${esc(s.campName||'')}" placeholder="Willowbrook Camp"><button data-action="rename">Save name</button></div></div><button class="primary" data-action="postcard">Take a postcard of my camp</button>`;
         }html+='</section>';
       }else if(pendingActivity){const p=pendingActivity,z=p.kind==='land'?content.zones.find(z=>z.id===p.target):null;html=`<section class="cv2-card cv2-offer" aria-label="${p.kind==='land'?'Open new land':'Clear a tree'}"><small>${p.kind==='land'?'NEW LAND':'TREE CLEARING'} · NO TIMER</small><h2>${p.kind==='land'?'Open '+esc(z?.name||'this land')+'?':'Clear this tree?'}</h2><p>${p.kind==='land'?(s.mastered<(z?.need||0)?'Restore '+z.need+' realms to open this land.':'Two review facts open it for building, and bring 6 wood.'):'Two review facts clear it and bring 6 wood. Trees you keep stay part of your world.'}</p><div class="cv2-actions"><button data-action="decline-activity">Not now</button>${p.kind==='land'&&s.mastered<(z?.need||0)?'':`<button class="primary" data-action="confirm-activity">${p.kind==='land'?'Open it':'Clear it'}</button>`}</div></section>`;
-      }else if(selected){const o=s.objects.find(o=>o.id===selected);if(o){const d=catalog[o.type];html=`<section class="cv2-card cv2-selection" aria-label="Selected ${d.name}"><div class="cv2-card-heading">${thumb(o.type)}<div><small>YOUR CAMP</small><h2>${d.name}</h2><p>${placeName(o.x,o.y)}</p></div><button data-action="close" aria-label="Close selection">×</button></div><div class="cv2-actions">${bedButton(o)}${d.action?`<button class="primary" data-action="use">${d.action}</button>`:''}<button data-action="move">Move</button>${d.connect?'<button data-action="build-more">Build more</button>':''}<button data-action="store">Store</button><div class="cv2-swatches" role="group" aria-label="Choose a colour">${SWATCHES.map((c,i)=>`<button data-paint="${i}" style="--swatch:${c[0]}" aria-label="${c[1]}" aria-pressed="${(o.color||0)===i}"></button>`).join('')}</div>${d.benefit?`<p>${d.benefit}</p>`:''}${d.next?`<button data-action="upgrade" ${unlockReason(s,d.next)&&!(s.inventory[d.next]>0)?'disabled':''}>${s.inventory[d.next]>0?'Use renovation kit · free':unlockReason(s,d.next)?'Unlock at '+catalog[d.next].need+' families':'Upgrade · 💎 '+catalog[d.next].price+' / '+catalog[d.next].wood+' wood'+(catalog[d.next].stone?' / '+catalog[d.next].stone+' stone':'')}</button>`:''}</div></section>`;}}
+      }else if(selected){const o=s.objects.find(o=>o.id===selected);if(o){const d=catalog[o.type];html=`<section class="cv2-card cv2-selection" aria-label="Selected ${d.name}"><div class="cv2-card-heading">${thumb(o.type)}<div><small>YOUR CAMP</small><h2>${d.name}</h2><p>${placeName(o.x,o.y)}</p></div><button data-action="close" aria-label="Close selection">×</button></div><div class="cv2-actions">${bedButton(o)}${d.action?`<button class="primary" data-action="use">${d.action}</button>`:''}<button data-action="move">Move</button>${d.connect?'<button data-action="build-more">Build more</button>':''}<button data-action="store">Store</button><div class="cv2-swatches" role="group" aria-label="Choose a colour">${SWATCHES.map((c,i)=>`<button data-paint="${i}" style="--swatch:${c[0]}" aria-label="${c[1]}" aria-pressed="${(o.color||0)===i}"></button>`).join('')}</div>${d.benefit?`<p>${d.benefit}</p>`:''}${d.next?`<button data-action="upgrade" ${unlockReason(s,d.next)&&!(s.inventory[d.next]>0)?'disabled':''}>${s.inventory[d.next]>0?'Use renovation kit · free':unlockReason(s,d.next)?'Unlock at '+catalog[d.next].need+' Realm Challenges':'Upgrade · 💎 '+catalog[d.next].price+' / '+catalog[d.next].wood+' wood'+(catalog[d.next].stone?' / '+catalog[d.next].stone+' stone':'')}</button>`:''}</div></section>`;}}
       if(!html)html=`<div class="cv2-idle"><span>${activity||'Your next adventure starts here.'}</span><button data-action="undo" ${undo&&undo.revision===s.revision?'':'disabled'} aria-label="Undo last camp action">↶ Undo</button></div>`;
       if(s.construction)html+='<div class="cv2-build-status">'+(building?'Assembling your new building…':'Your explorer will assemble this building.')+' <button data-action="finish-build">Finish now</button></div>';
       overlay.innerHTML=html;dirty=true;
@@ -409,7 +467,7 @@
       const row=a=>`<li>${thumb(a.type)}<span><strong>${esc(catalog[a.type].name)}${a.count>1?' × '+a.count:''}</strong><small>${a.kind==='kit'?'Ready to place, free':Number.isInteger(a.x)?'Now standing by the Story Stones':'Waiting in your backpack'}</small></span></li>`;
       return `<section class="cv2-card cv2-arrivals" aria-label="New at camp"><div class="cv2-tray-title"><small>FROM YOUR ADVENTURES</small><button data-action="arrivals-ok" aria-label="Close">×</button></div><h2>${kits.length?'New things for your camp!':'A keepsake came home'}</h2><p>${kits.length?'Every realm you restore sends something to build. Kits are free to place.':'Restored realms send a keepsake to the Story Stones.'}</p><ul class="cv2-arrival-list">${list.slice(-12).map(row).join('')}</ul><div class="cv2-actions">${placed.length?'<button data-action="arrivals-see">See the Story Stones</button>':''}${kits.length?'<button data-action="arrivals-bag" class="primary">Open my backpack</button>':'<button data-action="arrivals-ok" class="primary">Lovely!</button>'}</div></section>`;}
     /* Building with math: a finished rectangle of seed plots or deck boards asks to be counted. */
-    function checkPatterns(){if(s.challenge||panel)return;const p=patterns(s).find(p=>mathable(p)&&!(s.solved||[]).includes(p.key)&&!skippedPatterns.has(p.key));if(p){pattern=p.key;panel='pattern';}
+    function checkPatterns(){if(s.challenge||panel)return;const p=patterns(s).sort((a,b)=>Number(b.x===s.order?.x&&b.y===s.order?.y)-Number(a.x===s.order?.x&&a.y===s.order?.y)).find(p=>mathable(p)&&!(s.solved||[]).includes(p.key)&&!skippedPatterns.has(p.key));if(p){pattern=p.key;panel='pattern';}
       const r=options.request;if(!requestTold&&r&&!orderOpen()&&requestMet(s,r.family,r.each)&&!(s.requestsDone||[]).includes(r.day+':'+r.family)){requestTold=true;tell(r.name+' would love that! Open Journal to show them.');}}
     function patternMarkup(){const p=patterns(s).find(p=>p.key===pattern);if(!p)return '';const plot=p.type==='plot',tried=s.patternTry===p.key,noun=plot?'seed plots':'deck squares';
       const grid=`<div class="cv2-array ${p.type}" aria-hidden="true">${Array.from({length:p.rows},(_,r)=>`<div class="cv2-array-row">${'<i></i>'.repeat(p.cols)}${tried?`<b>${r===p.rows-1?'?':(r+1)*p.cols}</b>`:''}</div>`).join('')}</div>`;
@@ -417,35 +475,43 @@
     function orderPrompt(q){const crates=Array.from({length:q.a},()=>`<span class="cv2-crate">${'<i></i>'.repeat(q.b)}</span>`).join('');
       return `<h2>${q.a} crates of ${q.b}</h2><p>Mara needs ${q.a} crate${q.a===1?'':'s'} with ${q.b} apple${q.b===1?'':'s'} in each. How many apples is that?</p>${q.a>0&&q.b>0&&q.a*q.b<=144?`<div class="cv2-crates" aria-hidden="true">${crates}</div>`:''}`;}
     /* A guardian's order, built in the world: each tap plants one row (one equal group), with a running skip-count. */
-    const orderOpen=()=>{const r=options.request;return !!(r&&r.family>=2&&Number.isInteger(r.each)&&!(s.requestsDone||[]).includes(r.day+':'+r.family));};
+    const orderOpen=()=>{const r=options.request;return !!(r&&!r.noSpace&&r.family>=2&&Number.isInteger(r.each)&&!(s.requestsDone||[]).includes(r.day+':'+r.family));};
     function orderMarkup(){const r=options.request,o=s.order;if(!r||!o)return '';const n=orderRows(s),left=o.rows-n;
       const grid=`<div class="cv2-array plot" aria-hidden="true">${Array.from({length:o.rows},(_,i)=>`<div class="cv2-array-row${i<n?'':' todo'}">${'<i></i>'.repeat(o.cols)}${i<n&&i<o.rows-1?`<b>${(i+1)*o.cols}</b>`:''}</div>`).join('')}</div>`;
       return `<section class="cv2-card cv2-pattern cv2-order" aria-label="${esc(r.name)}’s order"><small>${esc(r.name).toUpperCase()}’S ORDER</small><h2>${o.rows} rows of ${o.cols}</h2>${grid}<p role="status">${n?`${n} row${n>1?'s':''} of ${o.cols} planted${n<o.rows?`: ${Array.from({length:n},(_,i)=>(i+1)*o.cols).join(', ')}.`:'.'}`:`Each row is one group of ${o.cols}. Plant ${o.rows} rows.`}</p>${left?`<button class="primary" data-action="order-row">Plant a row of ${o.cols}</button><button data-action="close">Later</button>`:'<button class="primary" data-action="order-count">Count my bed</button>'}</section>`;}
-    function firstWelcome(){return `<section class="cv2-card cv2-welcome" aria-label="Your first garden"><small>WELCOME TO WILLOWBROOK</small><h2>Start with a garden</h2><p>This clearing is yours. ${esc(options.request.name)} would love a little garden here: <b>2 rows of 3</b> seed plots.</p><p>Plant it one row at a time and see what you have made.</p><button class="primary" data-action="order-start">Plant my first garden</button><button data-action="close">Explore on my own</button></section>`;}
+    function firstWelcome(){return `<section class="cv2-card cv2-welcome" aria-label="Your first garden"><small>WELCOME TO WILLOWBROOK</small><h2>Start with a garden</h2><p>This clearing is yours. ${esc(options.request.name)} would love a little garden here: <b>2 rows of 3</b> seed plots.</p><p>Choose where your garden will grow.</p><div class="cv2-actions"><button class="primary" data-action="order-start">Tent side</button><button data-action="order-start" data-side="east">River side</button></div><button data-action="close">Explore on my own</button></section>`;}
     function firstDoneMarkup(){return `<section class="cv2-card cv2-pattern" aria-label="You multiplied"><small>YOUR FIRST GARDEN</small><h2>2 × 3 = 6</h2><div class="cv2-array plot" aria-hidden="true">${'<div class="cv2-array-row"><i></i><i></i><i></i></div>'.repeat(2)}</div><p>2 rows of 3 make 6. That is multiplying: equal groups, counted together. Your garden will bloom by tomorrow.</p><p>${esc(options.request.name)} has a mystery for you in Zero Marsh.</p><button class="primary" data-action="first-next">Meet ${esc(options.request.name)}</button><button data-action="close">Stay and build</button></section>`;}
-    function startOrder(){const r=options.request;if(!orderOpen())return;if(panel==='welcome')commit({...s,openingIntro:false});if(!act({kind:'order-start',family:r.family,each:r.each,day:r.day,home:!!r.first}))return;
+    function startOrder(side){const r=options.request;if(!orderOpen())return;if(panel==='welcome')commit({...s,openingIntro:false});if(!act({kind:'order-start',family:r.family,each:r.each,day:r.day,home:!!r.first,side}))return;
       const o=s.order,mid=o.y+Math.min(o.rows-1,1),stand=[{x:o.x-1,y:mid},{x:o.x+o.cols,y:mid},{x:o.x+1,y:o.y+o.rows},{x:o.x+1,y:o.y-1}].find(p=>route(s,p,p)!==null)||{...explorer};mode='explore';explorer={...stand};pet={x:stand.x-.5,y:stand.y+.4};walking=[];camera={...camera,zoom:Math.max(1.2,camera.zoom)};scene?.focus(o.x+o.cols/2,o.y+o.rows/2,camera,true);persistView();panel='order';ui();}
-    function requestMarkup(){const r=options.request;if(!r||!Number.isInteger(r.family))return '';const q=request(r.family,r.each),done=(s.requestsDone||[]).includes(r.day+':'+r.family),met=requestMet(s,r.family,r.each);
+    function requestMarkup(){const r=options.request;if(!r||!Number.isInteger(r.family))return '';
+      if(r.noSpace)return '<p>There is no room for another bed yet. Harvest a garden, then select a plot to pack the whole bed. Your album stays safe.</p>';
+      const q=request(r.family,r.each),done=(s.requestsDone||[]).includes(r.day+':'+r.family),met=requestMet(s,r.family,r.each);
       return `<section class="cv2-request"><small>TODAY’S GUARDIAN REQUEST</small><h3>${esc(r.name)} asks:</h3><p>“${esc(q.text)}”</p>${done?'<p class="cv2-done">✓ Delivered. Thank you!</p>':met&&orderOpen()&&patterns(s).some(p=>p.type==='plot'&&mathable(p)&&!(s.solved||[]).includes(p.key)&&((p.rows===r.family&&p.cols===r.each)||(p.rows===r.each&&p.cols===r.family)))?'<button class="primary" data-action="order-count">Count my bed</button><p class="cv2-sub">Every row is planted. Count it to deliver the order.</p>':met?'<button class="primary" data-action="claim-request">Show '+esc(r.name)+' · +10 gems</button>':orderOpen()?`<button class="primary" data-action="order-start">${s.order&&orderRows(s)?'Keep planting':'Build it with '+esc(r.name)}</button><p class="cv2-sub">${esc(r.name)} brings the seed plots. You plant the rows.</p>`:'<p class="cv2-sub">Build it anywhere on your land. Seed plots and decks are in Build.</p>'}</section>`;}
-    /* A postcard of the camp: the current view, framed on paper with the camp's name and the date. */
+    /* A postcard of the camp: the current view, framed on paper without player names. */
     let postcard=null;
     function makePostcard(){const shot=scene?.snapshot?.();if(!shot)return Promise.resolve(null);return new Promise(resolve=>{const img=new Image();img.onload=()=>{const W=1200,H=820,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');
       g.fillStyle='#f1e4c6';g.fillRect(0,0,W,H);for(let i=0;i<2600;i++){g.fillStyle=`rgba(${Math.random()<.5?'120,90,50':'255,250,235'},${.04+Math.random()*.08})`;g.fillRect(Math.random()*W,Math.random()*H,1.5,1.5);}
       const bx=48,by=48,bw=W-96,bh=560,r=Math.max(bw/img.width,bh/img.height),sw=bw/r,sh=bh/r;g.fillStyle='#fffaf0';g.fillRect(bx-10,by-10,bw+20,bh+20);g.drawImage(img,(img.width-sw)/2,(img.height-sh)/2,sw,sh,bx,by,bw,bh);g.strokeStyle='#3b2a1c';g.lineWidth=2;g.strokeRect(bx,by,bw,bh);
-      g.fillStyle='#3b2a1c';g.font='italic 52px Georgia, serif';g.fillText('Greetings from '+(s.campName||'Willowbrook Camp')+'!',bx,by+bh+86,bw-220);
-      g.font='26px Georgia, serif';g.fillStyle='#5a4430';g.fillText(new Date().toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'})+' · '+(options.season||'summer')+' · '+(options.ownerName?options.ownerName+'’s camp':'my camp'),bx,by+bh+132,bw-220);
+      g.fillStyle='#3b2a1c';g.font='italic 52px Georgia, serif';g.fillText('Greetings from Willowbrook!',bx,by+bh+86,bw-220);
+      g.font='26px Georgia, serif';g.fillStyle='#5a4430';g.fillText(new Date().toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'})+' · '+(options.season||'summer')+' · '+('my camp'),bx,by+bh+132,bw-220);
       const sx=W-190,sy=by+bh+38;g.fillStyle='#fffaf0';g.fillRect(sx,sy,130,150);g.setLineDash([6,5]);g.strokeStyle='#8b6a44';g.strokeRect(sx+6,sy+6,118,138);g.setLineDash([]);g.fillStyle='#2f6a4a';g.beginPath();g.moveTo(sx+65,sy+26);g.lineTo(sx+100,sy+104);g.lineTo(sx+30,sy+104);g.closePath();g.fill();g.fillStyle='#6b4a2e';g.fillRect(sx+59,sy+104,12,18);g.fillStyle='#3b2a1c';g.font='bold 18px Georgia, serif';g.fillText('×12',sx+44,sy+140);
       const t=document.createElement('canvas');t.width=360;t.height=246;t.getContext('2d').drawImage(c,0,0,360,246);try{options.savePostcard?.(t.toDataURL('image/jpeg',.7));}catch{}
       resolve(c.toDataURL('image/jpeg',.88));};img.onerror=()=>resolve(null);img.src=shot;});}
     function postcardMarkup(){if(!postcard)return '<section class="cv2-card cv2-tray" aria-label="Postcard"><h2>Developing your postcard…</h2></section>';
-      return `<section class="cv2-card cv2-tray cv2-postcard" aria-label="Your camp postcard"><div class="cv2-tray-title"><div><small>A POSTCARD FROM CAMP</small><h2>Greetings from ${esc(s.campName||'Willowbrook Camp')}!</h2></div><button data-action="close" aria-label="Close postcard">×</button></div><img src="${postcard}" alt="A postcard picture of your camp"><div class="cv2-actions">${navigator.canShare?'<button class="primary" data-action="share-postcard">Share with a grown-up</button>':''}<a class="cv2-button" download="${esc((s.campName||'Willowbrook Camp').replace(/[^\w ]/g,''))} postcard.jpg" href="${postcard}">Save picture</a></div></section>`;}
+      return `<section class="cv2-card cv2-tray cv2-postcard" aria-label="Your camp postcard"><div class="cv2-tray-title"><div><small>A POSTCARD FROM CAMP</small><h2>Greetings from ${esc(s.campName||'Willowbrook Camp')}!</h2></div><button data-action="close" aria-label="Close postcard">×</button></div><img src="${postcard}" alt="A postcard picture of your camp"><div class="cv2-actions">${navigator.canShare?'<button class="primary" data-action="share-postcard">Share picture</button>':''}<a class="cv2-button" download="Willowbrook postcard.jpg" href="${postcard}">Save picture</a></div></section>`;}
     /* The village (0.43): each place has its person, a line for today, and a job. */
     function villagerSays(id){const v=(content.villagers||[]).find(v=>v.place===id);if(!v)return '';const line=v.lines[((options.today||0)+v.id.length)%v.lines.length];return `<p class="cv2-says"><strong>${esc(v.name)} the ${esc(v.role)}:</strong> “${esc(line)}”</p>`;}
     function libraryMarkup(){const facts=new Set((s.factsBuilt||[]).map(f=>f.split(':')[1]));const cells=[];for(let a=2;a<=12;a++)for(let b=a;b<=12;b++)cells.push(`<span class="${facts.has(a+'x'+b)?'got':''}">${a}×${b}</span>`);const cards=options.postcards?.()||[];
       return `<h3>Your fact garden album · ${facts.size}/66</h3><p>Every garden bed or deck you count is written in here.</p><div class="cv2-album" aria-label="${facts.size} of 66 facts built">${cells.join('')}</div><h3>Postcards on the wall</h3>${cards.length?`<div class="cv2-postcards">${cards.map(u=>`<img src="${u}" alt="A postcard of your camp">`).join('')}</div>`:'<p>Take a postcard from the Journal and Wren will pin it up here.</p>'}`;}
     function placeMarkup(id){const place=content.locations.find(p=>p.id===id);let body='';
       if(id==='bakery')body=`<p>Warm bread, honey buns, and one baking order each learning adventure.</p><div class="cv2-object-list"><button data-job="bake" ${(s.bakes??1)>0?'':'disabled'}>Bake today’s trays<small>${(s.bakes??1)>0?'Bram pays 6 gems':'Bram bakes again after your next learning adventure'}</small></button></div>`;
-      else if(id==='mill')body=`<p>The wheel saws logs into planks, shared out fairly.</p><div class="cv2-object-list"><button data-job="mill" ${(s.mills??1)>0?'':'disabled'}>Share out the logs<small>${(s.mills??1)>0?'Millie gives 5 wood':'The wheel turns again after your next learning adventure'}</small></button></div>`;
+      else if(id==='mill'){
+        const wheel=(style,title)=>`<button data-wheel="${style}" aria-pressed="${s.millStyle===style}" ${s.millStyle===style?'disabled':''}>${s.millStyle===style?'✓ ':''}${title}</button>`;
+        body=(s.millEarned?`<p>${s.millStyle?'Two working wheels · 8 wood per order':'Your Splitwheel blueprint! Build a second wheel for free. Earn 8 wood per order instead of 5.'}</p>
+          <div class="cv2-wheel">${wheel('cedar','Sunset cedar')}${wheel('tide','River blue')}</div>`:'<p>The wheel saws logs into planks, shared out fairly.</p>')+
+          `<div class="cv2-object-list"><button data-job="mill" ${(s.mills??1)>0?'':'disabled'}>Share out the logs<small>${(s.mills??1)>0?'Millie gives '+(s.millStyle?8:5)+' wood':'Return after a learning adventure'}</small></button>
+          ${options.onRiver?'<button data-action="river-quest">The Divided Kingdom ↑</button>':''}</div>`;
+      }
       else if(id==='library')body=libraryMarkup();
       else if(id==='inn')body=`<h3>The notice board</h3>${requestMarkup()||'<p>No guardian requests yet. Restore a realm and its guardian will write to you here.</p>'}<ul class="cv2-notices">${options.visitorName?`<li>${esc(options.visitorName)} is visiting the Story Stones today.</li>`:''}<li>Mara has ${s.orders??2} order${(s.orders??2)===1?'':'s'} to pack.</li><li>Bram ${(s.bakes??1)>0?'has a baking order':'has finished baking'}; Millie ${(s.mills??1)>0?'has logs to share':'is resting'}.</li></ul>`;
       else if(id==='workshop')body=`<p>Tink can show you the next shape of every home. To repaint something, tap it in your camp and choose a colour.</p><button class="primary" data-action="upgrades">See home upgrades</button>`;
@@ -458,11 +524,13 @@
     const friends=()=>options.friends||[];
     function cottageLine(o){const i=s.objects.filter(x=>x.type==='critterhome').sort((a,b)=>a.id.localeCompare(b.id,undefined,{numeric:true})).findIndex(x=>x.id===o.id),f=friends()[i];return f?`${f.name} lives here, and comes home to rest.`:'Waiting for a friend. Restore a realm and its guardian can move in.';}
     function bedFor(o){if(o.type!=='plot'||today===null)return null;const p=patterns(s).find(p=>p.type==='plot'&&(s.solved||[]).includes(p.key)&&o.x>=p.x&&o.x<p.x+p.cols&&o.y>=p.y&&o.y<p.y+p.rows);return p?{p,ripe:today-((s.beds||{})[p.key]??-1)>=1}:null;}
-    function bedButton(o){const b=bedFor(o);if(!b)return '';return b.ripe?`<button class="primary" data-action="harvest-bed" data-key="${esc(b.p.key)}">Harvest this bed · +${bedYield(b.p)} gems</button>`:'<p class="cv2-sub">Growing nicely. Ready to harvest tomorrow.</p>';}
+    function bedButton(o){const b=bedFor(o);if(!b)return '';if(s.pickedBeds?.[b.p.key]===today)return `<button data-action="pack-bed" data-key="${esc(b.p.key)}">Pack all ${b.p.count} plots · keep album credit</button>`;return b.ripe?`<button class="primary" data-action="harvest-bed" data-key="${esc(b.p.key)}">Harvest this bed · +${bedYield(b.p)} gems</button>`:'<p class="cv2-sub">Growing nicely. Ready to harvest tomorrow.</p>';}
     function todayMarkup(){const r=ready(s,today),gems=r.beds.reduce((n,p)=>n+bedYield(p),0)+r.daily.reduce((n,o)=>n+catalog[o.type].daily,0),items=[],req=options.request?request(options.request.family,options.request.each):null,reqDone=options.request&&(s.requestsDone||[]).includes(options.request.day+':'+options.request.family);
       if(r.beds.length||r.daily.length)items.push(`🌱 Ready to harvest: ${[r.beds.length?r.beds.length+' garden bed'+(r.beds.length>1?'s':''):'',r.daily.length?r.daily.length+(r.daily.length>1?' trees and hives':(r.daily[0].type==='beehive'?' beehive':' apple tree')):''].filter(Boolean).join(' and ')} (+${gems} gems)`);
+      if(s.lanternSite){const site=content.lanternSites[s.lanternSite];items.push(`${site.visitor} followed your four lanterns at ${site.name}. Visit the lights in Journal.`);}
+      else if(s.lanternEarned)items.push('Four lanterns from Sensei are waiting in Journal.');
       if(options.visitorName)items.push(`${esc(options.visitorName)} is visiting the Story Stones.`);
-      if(req&&!reqDone)items.push(`${esc(options.request.name)} asks: “${esc(req.text)}”`);
+      if(req&&!reqDone&&!options.request.noSpace)items.push(`${esc(options.request.name)} asks: “${esc(req.text)}”`);
       items.push(`Mara has ${s.orders??2} order${(s.orders??2)===1?'':'s'}; Bram ${(s.bakes??1)>0?'has a baking order':'has finished baking'}; Millie ${(s.mills??1)>0?'has logs to share':'is resting'}.`);
       const counted=patterns(s).some(p=>p.type==='plot'&&(s.solved||[]).includes(p.key)),idea=!counted?'Plant a garden bed of seed plots, then count it.':(s.inventory.fruittree||0)>0?'Plant your apple tree: it gives apples every day.':(s.inventory.critterhome||0)>0?'Build a Creature Cottage for a friend.':'Take a postcard of your camp for the library wall.';
       return `<section class="cv2-card cv2-today" aria-label="Today at camp"><small>A NEW DAY IN WILLOWBROOK</small><h2>Today at camp</h2><ul class="cv2-notices">${items.map(i=>`<li>${i}</li>`).join('')}<li>💡 ${idea}</li></ul><div class="cv2-actions">${r.beds.length||r.daily.length?'<button class="primary" data-action="harvest-all">Harvest everything</button>':''}${orderOpen()?`<button class="primary" data-action="order-start">Build ${esc(options.request.name)}’s order</button>`:''}<button data-action="today-ok"${r.beds.length||r.daily.length||orderOpen()?'':' class="primary"'}>Let’s go</button></div></section>`;}
@@ -484,7 +552,66 @@
       // Apple trees and hives give once a day; a cottage is a companion's home.
       if(catalog[o.type].daily||o.type==='critterhome'){const to=entrances(o).find(p=>route(s,explorer,p)!==null),done=()=>{scene?.focus(o.x+.5,o.y+.5,camera,true);if(catalog[o.type].daily)act({kind:'harvest',key:o.id,day:today});else{tell(cottageLine(o));ui();}};if(to)travel(to,done,'Visiting the '+catalog[o.type].name.toLowerCase());else done();return;}
 const targets=catalog[o.type].layer==='surface'?[{x:o.x,y:o.y}]:entrances(o);const to=targets.find(p=>route(s,explorer,p)!==null);if(!to){tell('Leave an open route beside this object.');return;}const d=catalog[o.type];travel(to,()=>{scene?.focus(o.x+d.w/2,o.y+d.h/2,camera,true);if(['bench','tent','trailtent','canvas','cabin','lodge','stonehome','keep'].includes(o.type))seated=o;activity=HOMES.includes(o.type)?(o.id===movingIn?'Moving-in day! Your buddy explores every corner of your new '+catalog[o.type].name.toLowerCase()+'.':'Your buddy settles beside you. A little home, made by you.'):o.type==='bench'?'A good seat. A very good dog.':o.type==='feeder'?'A small bird stops by to say hello.':o.type==='fire'?'Warm paws, warm stories.':'A quiet moment at home.';tell(activity);},`Walking to ${d.name.toLowerCase()}`);}
+    function lanternPanel(){
+      const site=content.lanternSites[s.lanternSite];
+      const choices=Object.entries(content.lanternSites).filter(([key])=>key!==s.lanternSite);
+      return `<section class="cv2-card cv2-trail" aria-label="Sensei’s Lantern Trail">
+        <div class="cv2-tray-title"><div><small>THE ×9 COURTYARD</small><h2>Sensei’s Lantern Trail</h2></div><button data-action="close" aria-label="Close">×</button></div>
+        <p>${site?`<strong>${site.name} · ${site.visitor}</strong><br>“${site.note}”`:'Nine racks light the temple. The tenth is yours. Where will these four lanterns shine?'}</p>
+        <div class="cv2-actions">${site?'<button class="primary" data-action="close">Explore here</button>':''}
+        ${choices.map(([key,place])=>`<button data-light="${key}">${site?'Move to ':''}${place.name}</button>`).join('')}</div>
+        <small>Move your lights anytime from Journal.</small>
+      </section>`;
+    }
+    function focusLanterns(){
+      const site=content.lanternSites[s.lanternSite];if(!site||!scene)return;
+      camera=reframeCamera(camera,{zoom:1.8,angle:-1.92});
+      scene.focus(site.x,site.z,camera,true);persistView();dirty=true;
+    }
+    let beaconView=false,groveView=false,millView=false;
+    function openMill(){
+      if(disposed||s.challenge||recovery)return;
+      millView=true;
+      if(!scene)return;
+      camera=reframeCamera(camera,{zoom:1.8,angle:-1.98});
+      mode='explore';panel='place-info';selectedGuardian='mill';selected=preview=null;
+      walking=[];trip=[];onArrive=null;seated=null;
+      const loc=content.locations.find(l=>l.id==='mill');
+      explorer={x:loc.x,y:loc.y};pet={x:loc.x+.45,y:loc.y+.45};
+      scene.focus(19.6,13.55,camera,true);
+      persistView();dirty=true;ui();tell('Welcome to Willow Watermill.');
+    }
+    function openBeacon(){
+      if(disposed||!s.summitBeacon||s.challenge||recovery)return;
+      panel=null;preview=null;selected=null;walking=[];onArrive=null;beaconView=true;
+      camera=reframeCamera(camera,{zoom:1.8,angle:.55});scene?.focus(-5,1,camera);dirty=true;
+      tell('Your beacon shines above the Story Stones. All thirteen guardians can see it!');ui();
+    }
+    function openLanterns(){
+      if(disposed||!s.lanternEarned||s.challenge||recovery)return;
+      beaconView=false;groveView=false;panel='lanterns';preview=null;selected=null;walking=[];onArrive=null;
+      focusLanterns();ui();
+    }
     function dispatch(e){const b=e.target.closest('button');if(!b||b.disabled)return;
+      beaconView=false;groveView=false;
+      millView=false;
+      if(b.dataset.action==='river-quest'){options.onRiver?.();return;}
+      if(b.dataset.action==='mill-view'){openMill();return;}
+      if(b.dataset.wheel&&selectedGuardian==='mill'&&panel==='place-info'){
+        if(act({kind:'mill-wheel',style:b.dataset.wheel})){
+          openMill();scene?.celebrate?.(19,14);options.onSound?.('build');
+        }
+        return;
+      }
+      if(b.dataset.action==='beacon'){openBeacon();return;}
+      if(b.dataset.action==='lanterns'){openLanterns();return;}
+      if(b.dataset.light&&panel==='lanterns'){
+        if(act({kind:'light-trail',site:b.dataset.light})){
+          const site=content.lanternSites[s.lanternSite];
+          focusLanterns();scene?.celebrate?.(site.x,site.z);options.onSound?.('build');ui();
+        }
+        return;
+      }
       if(b.dataset.companion){const friend=(options.companions||[]).find(f=>f.key===b.dataset.companion);if(friend){persistView();options.onCompanion?.(friend.a,friend.b);}return;}
       if(b.dataset.guardian!==undefined){visitGuardian(Number(b.dataset.guardian));return;}
       if(b.dataset.category){category=b.dataset.category;ui();return;}
@@ -509,7 +636,7 @@ const targets=catalog[o.type].layer==='surface'?[{x:o.x,y:o.y}]:entrances(o);con
       if(a==='reload'){persistView();options.onReload?.();return;}
       if(a==='adventure'){persistView();onExit('screen-map');return;}
       if(a==='practice'){persistView();onPractice();return;}
-      if(a==='order-start'){if(panel==='today'&&today!==null)commit({...s,todaySeen:today});startOrder();return;}
+      if(a==='order-start'){if(panel==='today'&&today!==null)commit({...s,todaySeen:today});startOrder(b.dataset.side);return;}
       if(a==='order-row'){if(act({kind:'order-row'})){panel='order';if(s.order&&orderRows(s)>=s.order.rows){panel=null;checkPatterns();}}ui();return;}
       if(a==='order-count'){skippedPatterns.clear();panel=null;checkPatterns();ui();return;}
       if(a==='first-next'){persistView();options.onFirstGarden?.();return;}
@@ -524,17 +651,23 @@ const targets=catalog[o.type].layer==='surface'?[{x:o.x,y:o.y}]:entrances(o);con
 
       if(a==='today-ok'||a==='harvest-all'){if(a==='harvest-all')act({kind:'harvest',day:today});if(today!==null)commit({...s,todaySeen:today});panel=null;ui();return;}
       if(a==='to-fields'&&preview){const f=content.zones.find(z=>z.id==='fields'),p=content.locations.find(l=>l.id==='fields');explorer={x:p.x,y:p.y};pet={x:p.x+.4,y:p.y+.3};walking=[];preview={...preview,x:f.x+1,y:f.y+1,lastPlaced:false};camera={...camera,zoom:Math.max(1.2,camera.zoom)};scene?.focus(f.x+4,f.y+2.5,camera,true);persistView();tell('Welcome to Willow Fields: plenty of room to grow.');ui();return;}
+      if(a==='pack-bed'){
+        if(act({kind:'pack-bed',key:b.dataset.key,day:today})&&options.request?.noSpace){
+          const r=options.request,n=fitOrder(s,r.family,r.each);if(n)options.request={...r,each:n,noSpace:false};
+        }
+        ui();return;
+      }
       if(a==='harvest-bed'){act({kind:'harvest',key:b.dataset.key,day:today});ui();return;}
-      if(a==='solve-pattern'&&pattern){const key=pattern,v=host.querySelector('#camp-pattern-answer')?.value??'';if(act({kind:'solve-pattern',key,answer:v,day:today})){if((s.solved||[]).includes(key)){pattern=null;panel=null;
+      if(a==='solve-pattern'&&pattern){const before=s.gems,key=pattern,v=host.querySelector('#camp-pattern-answer')?.value??'';if(act({kind:'solve-pattern',key,answer:v,day:today})){if((s.solved||[]).includes(key)){pattern=null;panel=null;
         // Counting the bed a guardian ordered delivers it there and then.
-        const r=options.request;if(orderOpen()&&requestMet(s,r.family,r.each)&&act({kind:'claim-request',family:r.family,each:r.each,day:r.day})){tell(`${r.family} × ${r.each} = ${r.family*r.each}! ${r.name}’s order is delivered · +10 gems`);if(r.first)panel='first-done';}
+        const r=options.request;if(orderOpen()&&requestMet(s,r.family,r.each)&&act({kind:'claim-request',family:r.family,each:r.each,day:r.day})){tell(`${r.family} × ${r.each} = ${r.family*r.each}! ${r.name}’s order is delivered · +${s.gems-before} gems${s.gems-before===13?' (10 delivery + 3 new fact)':''}`);if(r.first)panel='first-done';}
         if(!panel)checkPatterns();}else panel='pattern';}ui();host.querySelector('#camp-pattern-answer')?.focus();return;}
       if(a==='skip-pattern'){if(pattern)skippedPatterns.add(pattern);pattern=null;panel=null;ui();return;}
       if(a==='claim-request'&&options.request){act({kind:'claim-request',family:options.request.family,each:options.request.each,day:options.request.day});panel='journal';ui();return;}
       if(a==='rename'){const v=host.querySelector('#camp-name')?.value??'';if(act({kind:'rename',name:v}))panel='journal';ui();return;}
       if(a==='sounds'){options.onToggleSound?.();ui();return;}
       if(a==='postcard'){panel='postcard';postcard=null;ui();makePostcard().then(url=>{if(disposed)return;postcard=url;if(!url){panel=null;tell('The camera needs the 3D view. Try again when your camp is showing.');}ui();});return;}
-      if(a==='share-postcard'&&postcard){fetch(postcard).then(r=>r.blob()).then(b=>{const file=new File([b],'camp-postcard.jpg',{type:'image/jpeg'});return navigator.canShare?.({files:[file]})?navigator.share({files:[file],title:s.campName||'Willowbrook Camp'}):null;}).catch(()=>{});return;}
+      if(a==='share-postcard'&&postcard){fetch(postcard).then(r=>r.blob()).then(b=>{const file=new File([b],'camp-postcard.jpg',{type:'image/jpeg'});return navigator.canShare?.({files:[file]})?navigator.share({files:[file],title:'Willowbrook Camp'}):null;}).catch(()=>{});return;}
       if(a==='arrivals-ok'||a==='arrivals-bag'||a==='arrivals-see'){commit({...s,arrivals:[]});panel=a==='arrivals-bag'?'bag':null;if(a==='arrivals-see'){camera={...camera,zoom:Math.max(1.3,camera.zoom)};scene?.focus(-5,2,camera,true);persistView();}dirty=true;ui();return;}
       if(a==='orbit-left'||a==='orbit-right'){camera=reframeCamera(camera,{angle:(camera.angle||0)+(a==='orbit-left'?-1:1)*Math.PI/4});persistView();dirty=true;return;}
       if(a==='home'){camera={x:0,y:0,zoom:1,angle:0};persistView();dirty=true;return;}
@@ -606,15 +739,18 @@ const targets=catalog[o.type].layer==='surface'?[{x:o.x,y:o.y}]:entrances(o);con
         onContextRestored:()=>{if(disposed||!scene||!paused)return;paused=false;recovery=null;raf=requestAnimationFrame(frame);host.classList.remove('cv2-no-webgl');canvas.setAttribute('aria-label','3D woodland camp. Tap to walk, drag to pan. Backpack offers accessible object controls.');dirty=true;recoveryBanner();ui();tell('Your woodland is ready again.');},
         onContextLost:()=>fail('context-lost','The browser released its WebGL graphics context. This can happen after backgrounding or under memory pressure.')});
       if(recovery){scene?.dispose();scene=null;return;}
-      clearTimeout(loadTimer);paused=false;resize();ui();if(!paused&&!raf)raf=requestAnimationFrame(frame);
+      clearTimeout(loadTimer);paused=false;resize();if(panel==='lanterns')focusLanterns();ui();if(!paused&&!raf)raf=requestAnimationFrame(frame);
       if(navigator.serviceWorker)navigator.serviceWorker.ready.then(reg=>{if(!disposed)reg.active?.postMessage({type:'CACHE_CAMP_3D'});}).catch(()=>{});
       options.onPlace?.(placeOf(Math.round(explorer.x),Math.round(explorer.y)));
-      if(!recovery)tell(options.notice||(options.visitorName?options.visitorName+(calm()?' came to visit the Story Stones today!':' is walking over from the Guardian Grove to visit the Story Stones!'):'Welcome to Willowbrook. Your clearing is part of a bigger world.'));
+      if(millView)openMill();
+      else if(beaconView)openBeacon();
+      else if(groveView)visitLocation('sanctuary',true);
+      else if(!recovery&&panel!=='lanterns')tell(options.notice||(options.visitorName?options.visitorName+(calm()?' came to visit the Story Stones today!':' is walking over from the Guardian Grove to visit the Story Stones!'):'Welcome to Willowbrook. Your clearing is part of a bigger world.'));
     }).catch(error=>fail('world-load',error));
     resize();ui();raf=requestAnimationFrame(frame);
-    return {openGoal(type){if(disposed||!root.CampGoals?.valid(catalog,type))return;const g=root.CampGoals.view(catalog,s,type);if(g.placed){selected=g.placed.id;panel=null;frameObject(g.placed);ui();}else if(g.ready&&!s.construction){choose(type,g.predecessor?.id||null,!!g.predecessor);}else{panel=g.remaining||s.construction?'journal':'goal-supplies';preview=null;selected=null;ui();tell(s.construction?'Finish your current construction first.':g.remaining?'Complete '+g.remaining+' more Realm Challenges for this blueprint.':'Gather fallen wood, earn gems in learning adventures, or visit the supply store for stone.');}},dispose(){if(disposed)return;persistView();disposed=true;clearTimeout(loadTimer);abort.abort();cancelAnimationFrame(raf);try{scene?.dispose();}catch{};scene=null;host.classList.remove('cv2-three','cv2-no-webgl');host.innerHTML='';}};
+    return {openMill,openBeacon,openLanterns,openGrove(){if(disposed||s.challenge)return;groveView=true;if(scene)visitLocation('sanctuary',true);},openGoal(type){if(disposed||!root.CampGoals?.valid(catalog,type))return;const g=root.CampGoals.view(catalog,s,type);if(g.placed){selected=g.placed.id;panel=null;frameObject(g.placed);ui();}else if(g.ready&&!s.construction){choose(type,g.predecessor?.id||null,!!g.predecessor);}else{panel=g.remaining||s.construction?'journal':'goal-supplies';preview=null;selected=null;ui();tell(s.construction?'Finish your current construction first.':g.remaining?'Complete '+g.remaining+' more Realm Challenges for this blueprint.':'Gather fallen wood, earn gems in learning adventures, or collect river stones.');}},dispose(){if(disposed)return;persistView();disposed=true;clearTimeout(loadTimer);abort.abort();cancelAnimationFrame(raf);try{scene?.dispose();}catch{};scene=null;host.classList.remove('cv2-three','cv2-no-webgl');host.innerHTML='';}};
     }catch(error){disposed=true;clearTimeout(loadTimer);abort.abort();cancelAnimationFrame(raf);try{scene?.dispose();}catch{}throw error;}
   }
-  root.CampV2={orderSpot,orderRows,rehome,reframeCamera,content,buildable,unlockReason,syncProgress,grantKits,autoPlace,patterns,mathable,request,requestMet,ready,bedYield,world,catalog,COLS,ROWS,sources,fresh,freshExpedition,validSave,migrateSave,footprint,placementReason,route,command,awardLearning,mount};
+  root.CampV2={fitOrder,orderSpot,orderRows,rehome,reframeCamera,content,buildable,unlockReason,syncProgress,grantKits,autoPlace,patterns,mathable,request,requestMet,ready,bedYield,world,catalog,COLS,ROWS,sources,fresh,freshExpedition,validSave,migrateSave,footprint,placementReason,route,command,awardLearning,mount};
   if(typeof module!=='undefined'&&module.exports)module.exports=root.CampV2;
 })(typeof window!=='undefined'?window:globalThis);

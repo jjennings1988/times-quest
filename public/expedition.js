@@ -22,11 +22,11 @@
     const steps=[
       {id:'remember',label:'Remember',note:remember==='done'?'Warm-up done':remember==='clear'?'Nothing to remember today':remember==='skipped'?'Skipped today':`${Math.min(4,due)} facts from earlier days`},
       {id:'learn',label:'Learn',note:t.learn?'Adventure step done':'One step on your adventure'},
-      {id:'build',label:'Build',note:t.build?'Visited Willowbrook':'Use your gems in Willowbrook'}
+      {id:'build',label:'Build',note:t.build?'Made something in Willowbrook':'Plant, decorate or upgrade at camp'}
     ].map(s=>({...s,state:states[s.id],current:s.id===next}));
     const complete=t.learn&&t.build&&remember!=='todo';
     return {steps,next,complete,cheer:complete&&!t.cheered,
-      summary:complete?'Today’s expedition is complete':`Today’s expedition: step ${STEPS.indexOf(next)+1} of 3`};
+      summary:complete?'Today’s expedition is complete':`Today’s expedition: step ${steps.filter(s=>s.state!=='clear').findIndex(s=>s.id===next)+1} of ${steps.filter(s=>s.state!=='clear').length}`};
   }
   const api={STEPS,normalize,mark,stepForMode,view};
   root.Expedition=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;

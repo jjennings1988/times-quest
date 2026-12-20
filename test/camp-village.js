@@ -32,6 +32,28 @@ const at=id=>{const p=C.content.locations.find(l=>l.id===id);return {x:p.x,y:p.y
   r=C.command(r.save,{kind:'answer-activity',answer:7});check('7 in each of 4 stacks is right and gives 5 wood, recorded as the fact 4 × 7',r.ok&&!r.save.challenge&&r.save.wood===w+5&&r.reviewEvent.correct&&r.reviewEvent.a===4&&r.reviewEvent.b===7);
   check('damaged job counts fail validation',!C.validSave({...s,bakes:3})&&!C.validSave({...s,mills:-1}));}
 
+for(let a=0;a<=12;a++)for(let b=0;b<=12;b++){
+  let s=C.syncProgress(C.fresh(),0);s.explorer=at('mill');
+  const job=run(s,{kind:'start-activity',activity:'mill',questions:[{a,b}]});
+  const q=job.challenge.questions[0];
+  check('a unique fair share for '+a+' × '+b,q.a>0&&q.a*q.b===a*b);
+  const old={...job,challenge:{...job.challenge,questions:[{a,b}]}};
+  const resumed=C.migrateSave(old);
+  check('existing mill orders resume safely',C.validSave(resumed)&&resumed.challenge.questions[0].a>0&&resumed.wood===s.wood);
+  const result=C.command(resumed,{kind:'answer-activity',answer:q.b});
+  check('fair shares recorded as division',result.reviewEvent.correct&&result.reviewEvent.operation==='divide');
+}
+
+{
+  const s=C.fresh(),light=site=>({kind:'light-trail',site});
+  check('the trail is a reward',!C.command(s,light('bridge')).ok);
+  s.lanternEarned=true;
+  const bridge=run(s,light('bridge'));
+  check('cannot spend a second copy',!C.command(bridge,light('bridge')).ok);
+  const garden=C.migrateSave(run(bridge,light('garden')));
+  check('free, reversible placement survives migration',C.validSave(garden)&&garden.lanternSite==='garden'&&garden.gems===s.gems&&garden.objects.length===s.objects.length);
+}
+
 // The screens and the scene.
 check('each place card has its villager’s line for today and its job',/function villagerSays/.test(v2)&&/data-job="bake"/.test(v2)&&/data-job="mill"/.test(v2)&&/The notice board/.test(v2)&&/See home upgrades/.test(v2));
 check('the library keeps the fact garden album (of 66) and the newest postcards',/Your fact garden album · \$\{facts\.size\}\/66/.test(v2)&&/options\.savePostcard/.test(v2)&&/tq-postcards:/.test(html)&&/slice\(0,3\)/.test(html));

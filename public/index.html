@@ -146,7 +146,17 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,[role="button"]:
 #screen-map::-webkit-scrollbar{display:none}
 #screen-map .map-topbar{background:linear-gradient(180deg,rgba(30,19,18,.96),rgba(30,19,18,.8) 72%,transparent);position:sticky;top:0;z-index:12;padding-top:calc(12px + var(--safe-top));padding-left:max(16px,var(--safe-left),calc((100vw - 980px)/2));padding-right:max(16px,var(--safe-right),calc((100vw - 980px)/2))}
 #screen-map .map-topbar .title small{color:#E9D5A7}
-.map-pad{flex:0 0 auto;padding:0 0 170px;overflow:hidden}
+.map-pad{flex:0 0 auto;padding:0 0 calc(180px + var(--safe-bottom));overflow:hidden}
+#screen-map:has(#continue-skip:not([hidden])) .map-pad{padding-bottom:calc(225px + var(--safe-bottom))}
+#screen-map .map-topbar .title{min-width:0}
+@media(max-width:420px){
+  #screen-map .map-topbar{gap:5px;padding-inline:max(10px,var(--safe-left)) max(10px,var(--safe-right))}
+  #screen-map .map-topbar .title{font-size:16px}
+  #screen-map .map-topbar .title small{display:none}
+  #screen-map .chip{padding:5px 7px;gap:3px;font-size:12px}
+}
+#screen-map .map-topbar .map-notice-sheet{position:absolute;top:100%;max-height:calc(100dvh - 160px - var(--safe-top) - var(--safe-bottom));overflow-y:auto}
+#screen-map .map-notice-close{min-height:44px;font-size:14px}
 #map-trail{
   position:relative;width:100%;overflow:hidden;
   background:#D5AD70;isolation:isolate;box-shadow:inset 0 20px 30px rgba(55,27,13,.18),inset 0 -20px 30px rgba(55,27,13,.22);
@@ -188,7 +198,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,[role="button"]:
 .realm-node.here{z-index:4}
 .realm-node.here .realm-bubble{animation:mapBeacon 1.8s infinite;border-color:#FFE17A;box-shadow:0 5px 0 #744827,0 0 0 4px rgba(255,225,122,.38),0 0 24px rgba(255,197,61,.75)}
 .realm-node.conquered .realm-bubble{border-color:#FFE17A}
-.map-you{position:absolute;top:40px;left:calc(50% + 42px);display:flex;flex-direction:column;align-items:center;pointer-events:none;filter:drop-shadow(0 3px 2px rgba(46,23,12,.45))}
+.map-you{position:absolute;top:20px;left:calc(50% + 70px);display:flex;flex-direction:column;align-items:center;pointer-events:none;filter:drop-shadow(0 3px 2px rgba(46,23,12,.45))}
+.map-you.inward{left:auto;right:calc(50% + 70px)}
 .map-you .avatar-render{transform:scale(1.16);transform-origin:50% 100%}
 .map-you span.you-tag{margin-top:-2px;padding:2px 6px;border-radius:999px;background:#3A2753;color:#FFE17A;border:1.5px solid #F5E4BB;font-size:8px;font-weight:900;white-space:nowrap}
 @keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
@@ -223,7 +234,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,[role="button"]:
   .realm-node .stars-row{font-size:8px}
   .realm-number{top:-13px;min-width:38px;padding:2px 6px;font-size:12px}
   .realm-bubble .badge{right:-5px;width:23px;height:23px;font-size:12px}
-  .map-you{top:36px;left:calc(50% + 36px)}
+  .map-you{top:13px;left:calc(50% + 54px)}
+  .map-you.inward{right:calc(50% + 54px)}
   .summit-node{width:128px}
   .summit-node .realm-bubble{width:72px;height:72px;font-size:34px}
   .summit-node .meta{max-width:128px;padding:5px 7px}
@@ -231,7 +243,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,[role="button"]:
 }
 @media(min-width:700px){
   .realm-node{width:164px}.realm-node .meta{min-width:142px}.realm-node .meta .nm{font-size:14px}
-  .realm-bubble{width:78px;height:78px}.map-you{left:calc(50% + 48px)}
+  .realm-bubble{width:78px;height:78px}.map-you{left:calc(50% + 76px)}.map-you.inward{right:calc(50% + 76px)}
 }
 
 /* ---------- realm detail ---------- */
@@ -896,7 +908,7 @@ body.camp-world-open .toast{
   border-radius:14px;padding:10px 18px;font-weight:800;font-size:14px;z-index:50;opacity:0;transition:opacity .25s;
   box-shadow:0 5px 16px rgba(0,0,0,.4);white-space:nowrap;
 }
-.toast.show{opacity:1}
+.toast.show{opacity:1;white-space:normal;text-align:center;width:max-content;max-width:calc(100% - 24px);overflow-wrap:anywhere}
 @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}.camp-viewport{scroll-snap-type:none}}
 /* Calm mode — same damping, but chosen rather than inherited from the OS. */
 body.calm *{animation:none!important;transition:none!important}
@@ -904,6 +916,7 @@ body.calm .stars{display:none}
 body.reduce-motion .camp-viewport{scroll-snap-type:none}
 </style>
 <link rel="stylesheet" href="journey.css">
+<link rel="stylesheet" href="river.css">
 <link rel="stylesheet" href="opening.css">
 <link rel="stylesheet" href="squarestone-scene.css">
 <link rel="stylesheet" href="realm-scenes.css">
@@ -926,8 +939,7 @@ body.reduce-motion .camp-viewport{scroll-snap-type:none}
       <div class="chip"><span class="em">💎</span><span id="gem-count">0</span></div>
       <div class="chip"><span class="em">🌿</span><span id="streak-count">0</span></div>
       <button class="map-quest-toggle" id="map-quest-toggle" onclick="toggleMapNotices()" aria-label="Open quest notes" aria-expanded="false">📜<span class="dot"></span></button>
-    </div>
-    <div class="map-pad">
+      <div id="journey-map-controls"></div>
       <div class="map-notice-sheet" id="map-notice-sheet">
         <button class="map-notice-close" onclick="toggleMapNotices(false)" aria-label="Close quest notes">Close ×</button>
         <div class="daily-quest" id="install-banner" style="display:none;cursor:pointer" onclick="doInstall()">
@@ -948,11 +960,15 @@ body.reduce-motion .camp-viewport{scroll-snap-type:none}
           <div><div class="t">Welcome-back supplies · 6 gems</div><div class="s">Finish a learning round when you feel ready.</div></div>
         </div>
       </div>
+    </div>
+    <div class="save-warning" role="alert" hidden>Keep this page open. This device couldn’t save. <button onclick="retrySaving()">Try saving again</button></div>
+    <div class="map-pad">
       <div id="map-trail"></div>
     </div>
     <div class="map-continue-wrap"><div id="today-strip-host"></div><button class="btn gold continue-btn" id="continue-btn" onclick="doContinue()"></button><button class="continue-skip" id="continue-skip" hidden onclick="skipDayOffer()">Not today</button></div>
   </div>
 
+  <div class="screen" id="screen-river" role="main" aria-label="The Divided Kingdom"></div>
   <!-- ============ REALM SCREEN ============ -->
   <div class="screen" id="screen-realm" role="main" aria-label="Realm">
     <div class="topbar">
@@ -968,11 +984,12 @@ body.reduce-motion .camp-viewport{scroll-snap-type:none}
     <div class="quiz-top">
       <button class="quiz-quit" onclick="quitQuiz()" aria-label="Leave round">✕</button>
       <div class="qcount" id="q-count">1 / 12</div>
+      <button id="quiet-button" class="quiz-quiet" type="button" aria-pressed="false" aria-label="Quiet mode for this session" onclick="toggleQuiet()">Quiet</button>
       <div class="hp-track"><div class="hp-fill" id="progress-fill" style="width:0%"></div></div>
     </div>
     <div class="boss-bar" id="boss-bar">
       <span class="boss-em" id="boss-em">🐲</span>
-      <div class="hp-track"><div class="hp-fill" id="boss-hp" style="width:100%"></div></div>
+      <div class="summit-route"><strong id="summit-stage"></strong><div class="hp-track"><div class="hp-fill" id="boss-hp" style="width:100%"></div></div></div>
     </div>
     <section class="battle-stage" id="battle-stage" aria-label="Realm encounter">
       <div class="battle-backdrop" aria-hidden="true"></div>
@@ -1086,6 +1103,10 @@ body.reduce-motion .camp-viewport{scroll-snap-type:none}
 <script src="chart-bake.js"></script>
 <script src="map-zoom.js"></script>
 <script src="map-chart.js"></script>
+<script src="river-chart.js"></script>
+<script src="river-art.js"></script>
+<script src="river-quest.js"></script>
+<script src="river-ui.js"></script>
 <script src="device-check.js"></script>
 <script src="learning-journey.js"></script>
 <script src="realm-trail.js"></script>
@@ -1206,7 +1227,7 @@ async function switchProfile(id){
   migrateState(); await storageSet(profileSaveKey(id),JSON.stringify(state)); await persistProfileBook(); closeProfileGate();
   applyCalm(); checkDaily(); showScreen('screen-map');
 }
-function openProfileChooser(){ profileEditing=false;renderProfileGate('choose'); }
+function openProfileChooser(){profileEditing=false;parentUnlocked=false;profileDraftAvatar=0;renderProfileGate(profileBook.profiles.length?'choose':'create');}
 function closeProfileGate(){
   profileEditing=false;
   $('profile-gate').classList.remove('on');
@@ -1490,7 +1511,7 @@ const RATING_LABEL = ["undiscovered","discovered","befriending","befriending","c
    Defaults below reproduce the game's original behaviour exactly, so an
    existing save that predates settings plays identically until something
    is changed on purpose. */
-const APP_VERSION = '0.53.0-beta.1';
+const APP_VERSION = '0.54.0-beta.1';
 const FAST_MS = 4000;          // default bonus window
 const WINDOW_CHOICES = [3000,4000,6000,8000];
 const ROUND_CHOICES  = [8,12,16];
@@ -1551,6 +1572,7 @@ function allAccessState(){
   const next=defaultState();
   next.gems=99999;
   next.summitDone=true;
+  next.journey.onboardingDone=true;
   REALM_ORDER.forEach(fam=>{
     next.realms[fam]={trial:true,conquered:true};
     next.realmRewardStars[fam]=3;
@@ -1569,27 +1591,42 @@ function allAccessState(){
 }
 
 const memoryFallback = new Map();
+function refreshSaveStatus(){
+  const failed=memoryFallback.size>0;
+  for(const notice of document.querySelectorAll('.save-warning'))notice.hidden=!failed;
+  for(const saved of document.querySelectorAll('[data-save-success]'))saved.hidden=failed;
+}
+async function retrySaving(){
+  await flushProfileSave();
+  for(const [key,val] of memoryFallback)await storageSet(key,val);
+  refreshSaveStatus();
+  if(!memoryFallback.size)toast('Progress saved on this device.');
+}
+function rememberSaved(key){
+  if(memoryFallback.delete(key))refreshSaveStatus();
+}
 async function storageGet(key){
+  if(memoryFallback.has(key))return memoryFallback.get(key);
   try{
     if(typeof window.storage!=='undefined' && window.storage.get){
       const r=await window.storage.get(key); return r&&r.value;
     }
   }catch(e){}
-  try{ return memoryFallback.get(key)||localStorage.getItem(key); }catch(e){}
+  try{ return localStorage.getItem(key); }catch(e){}
   return memoryFallback.get(key)||null;
 }
 async function storageSet(key,val){
   try{
     if(typeof window.storage!=='undefined' && window.storage.set){
-      await window.storage.set(key,val); return;
+      await window.storage.set(key,val); rememberSaved(key); return;
     }
   }catch(e){}
-  try{ localStorage.setItem(key,val);memoryFallback.delete(key);return; }catch(e){}
-  memoryFallback.set(key,val);
+  try{ localStorage.setItem(key,val);rememberSaved(key);return; }catch(e){}
+  memoryFallback.set(key,val);refreshSaveStatus();
   if(typeof toast==='function') toast('Progress could not be saved to this device. Keep this page open and make a family backup.');
 }
 async function storageRemove(key){
-  memoryFallback.delete(key);
+  rememberSaved(key);
   try{
     if(typeof window.storage!=='undefined' && window.storage.remove){
       await window.storage.remove(key); return;
@@ -1634,6 +1671,7 @@ async function loadState(){
    so an old save keeps every bit of progress it had. Also used on import. */
 function migrateState(){
   state.journey=LearningJourney.migrate(state.journey);
+  state.river=RiverQuest.normalize(state.river);
   if(!state.settings) state.settings={};
   Object.entries(PREF_DEFAULTS).forEach(([k,v])=>{ if(state.settings[k]===undefined) state.settings[k]=v; });
   // A hand-edited or corrupted value shouldn't be able to break a round.
@@ -1766,7 +1804,7 @@ function ensureCampClimber(){
 let saveTimer = null;
 function flushProfileSave(){
   clearTimeout(saveTimer);
-  if(state&&activeProfileId){ storageSet(profileSaveKey(activeProfileId),JSON.stringify(state)); persistProfileBook(); }
+  if(state&&activeProfileId)return Promise.all([storageSet(profileSaveKey(activeProfileId),JSON.stringify(state)),persistProfileBook()]);
 }
 function saveState(){
   if(!state||!activeProfileId) return;
@@ -1833,7 +1871,7 @@ function reviewSummary(){
 }
 function scheduleRetrieval(q,f,correct,fast,retrieval=quiz||{}){
   const today=dateKey();
-  if(q.reviewRound||q.assisted||retrieval.retry) return;
+  if(q.reviewRound||q.assisted||retrieval.retry||q.strategyUsed||q.modeled) return;
   state.reviewHistory.push({day:today,key:fkey(q.a,q.b),ok:!!correct,mode:retrieval.mode});
   state.reviewHistory=state.reviewHistory.slice(-240);
   const previous=f.last, wasDue=!f.dueOn||f.dueOn<=today;
@@ -1897,9 +1935,18 @@ function currentFamily(){ const u=unlockedFamilies(),active=state.journey?.activ
 function allConquered(){ return REALM_ORDER.every(f=>state.realms[f].conquered); }
 
 /* ---------- sound ---------- */
+let sessionQuiet=false;
+function toggleQuiet(){
+  sessionQuiet=!sessionQuiet;
+  $('quiet-button').setAttribute('aria-pressed',String(sessionQuiet));
+  if(sessionQuiet)window.Narrator?.stop();
+  syncCampAmbience();
+  toast(sessionQuiet?'Quiet mode on. Tap a speaker to hear a question.':'Back to your usual sound settings.');
+}
 let audioCtx=null;
 let ambientSource=null,ambientGain=null;
 function tone(freq, dur=0.12, type="sine", vol=0.18){
+  if(sessionQuiet)return;
   try{
     audioCtx = audioCtx || new (window.AudioContext||window.webkitAudioContext)();
     const o=audioCtx.createOscillator(), g=audioCtx.createGain();
@@ -1931,7 +1978,7 @@ function stopCampAmbience(){clearInterval(campBirds);campBirds=0;
 }
 function syncCampAmbience(){
   const inCamp=['screen-camp','screen-camp-v2'].some(id=>$(id)&&$(id).classList.contains('active'));
-  if(!state||!state.settings.ambience||state.settings.calm||prefersReducedMotion()||!inCamp||document.hidden){ stopCampAmbience();return; }
+  if(!state||sessionQuiet||!state.settings.ambience||state.settings.calm||prefersReducedMotion()||!inCamp||document.hidden){ stopCampAmbience();return; }
   if(ambientSource) return;
   try{
     audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
@@ -1952,6 +1999,10 @@ function syncCampAmbience(){
 /* ---------- UI helpers ---------- */
 function $(id){ return document.getElementById(id); }
 function showScreen(id){
+  if(id!=='screen-river')RiverJourney.dispose();
+  if(id!=='screen-results')document.querySelectorAll('.confetti').forEach(el=>el.remove());
+  if(id!=='screen-parent')parentUnlocked=false;
+  $('toast').classList.remove('show');
   if(window.Narrator)Narrator.reset();
   if(id==='screen-camp')id='screen-camp-v2';
   const renderStarted=performance.now();
@@ -1973,12 +2024,14 @@ function showScreen(id){
   $(id).classList.add('active');
   $('toast').classList.remove('show');
   if(id==='screen-camp'&&state.journey){state.journey.preferredCamp='v1';saveState();}
-  $('nav').style.display = (id==='screen-quiz'||id==='screen-journey') ? 'none' : 'flex';
+  $('nav').style.display = (id==='screen-quiz'||id==='screen-journey'||id==='screen-river') ? 'none' : 'flex';
+  if(id==='screen-river')RiverJourney.mount();
   document.querySelectorAll('#nav button').forEach(b=>{
     const current=b.dataset.s===id;
     b.classList.toggle('on',current);
     if(current) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');
   });
+  if(id==='screen-map'||id==='screen-results')refreshSaveStatus();
   if(id==='screen-map') renderMap();
   if(id==='screen-journey')renderJourney();
   if(id==='screen-hall') renderHall();
@@ -2030,16 +2083,22 @@ function questText(){return {t:'Today’s expedition',s:'Remember, learn, then b
 function expeditionToday(){const day=dateKey();if(state.journey.today?.day!==day)state.journey.today=Expedition.normalize(null,day);return state.journey.today;}
 function markExpedition(step){state.journey.today=Expedition.mark(expeditionToday(),dateKey(),step);}
 function expeditionView(){const t=expeditionToday();return Expedition.view({...t,skipRemember:t.skipRemember||dayOffers().review},dateKey(),{due:dueFactEntries(4).length});}
-function expeditionStrip(){const v=expeditionView();return `<div class="today-strip${v.complete?' complete':''}" role="group" aria-label="${v.summary}"><strong>${v.complete?'Done for today!':'Today'}</strong>${v.steps.map(s=>`<span class="today-step ${s.state}${s.current?' current':''}" title="${s.note}"><i aria-hidden="true">${s.state==='done'||s.state==='clear'?'✓':s.state==='skipped'?'–':''}</i>${s.label}<span class="sr-only">: ${s.note}</span></span>`).join('')}</div>`;}
+function helpingPoof(){return state.journey.zeroChapter&&!state.realms[0].conquered&&currentFamily()===0;}
+function expeditionStrip(){
+  if(helpingPoof()){
+    const garden=state.journey.firstGarden;
+    return `<div class="today-strip" role="group" aria-label="First expedition">${garden?'<span class="today-step done">✓ Garden</span>':''}<span class="today-step current">${state.realms[0].trial?'Clear the fog':'Discover zero'}</span><span class="today-step">Cozy tent</span></div>`;
+  }
+  const v=expeditionView();return `<div class="today-strip${v.complete?' complete':''}" role="group" aria-label="${v.summary}"><strong>${v.complete?'Done for today!':'Today'}</strong>${v.steps.filter(s=>s.state!=='clear').map(s=>`<span class="today-step ${s.state}${s.current?' current':''}" title="${s.note}"><i aria-hidden="true">${s.state==='done'||s.state==='clear'?'✓':s.state==='skipped'?'–':''}</i>${s.label}<span class="sr-only">: ${s.note}</span></span>`).join('')}</div>`;}
 /* Cheer once when the third step lands. */
-function cheerExpedition(){if(!expeditionView().cheer)return false;markExpedition('cheered');toast('Today’s expedition is complete! See you tomorrow.');confetti(40);return true;}
+function cheerExpedition(){if(helpingPoof()||!expeditionView().cheer)return false;markExpedition('cheered');toast('Expedition complete! Take a break or keep exploring.');confetti(40);return true;}
 
 function completeRound(correctCount, fams){
   // daily quest
   if(!state.questDone){
     const fam=currentFamily();
     if(correctCount>=3){
-      state.questDone=true; state.gems+=10; toast("📜 Daily Quest complete! +10 💎"); sfx.gem();
+      state.questDone=true; state.gems+=10;  sfx.gem();
     }
   }
   // mystery chest
@@ -2116,19 +2175,26 @@ function claimRealmStarRewards(fam){
 /* One button that picks the right next thing, so opening the app to a menu of
    four modes he has no basis for choosing between is optional, not mandatory. */
 function nextAction(){
+  if(allConquered()&&!state.journey.resume&&!state.journey.current&&(!state.river?.seen||state.river.work||state.river.solved<4)){
+    const river=RiverQuest.normalize(state.river);
+    const stop=RiverQuest.task(river)?.site??RiverQuest.current(river);
+    return {icon:'map',label:river.seen?'Continue to '+RiverChart.names[stop]:'Beyond Mount Twelve',sub:'The Divided Kingdom · '+RiverQuest.level(river)+'/3 restored',fn:RiverJourney.open,args:[]};
+  }
+  if(allConquered()&&state.river?.solved===4&&!state.campV2?.millStyle&&!state.journey.resume&&!state.journey.current)
+    return {icon:'camp',label:'Build Millie’s second wheel',sub:'Your free Splitwheel blueprint · Willowbrook',fn:RiverJourney.visitMill,args:[]};
   if(!state.journey.onboardingDone)return {icon:'learn',label:'Start my expedition',sub:'Plant your first garden in Willowbrook',fn:startWelcome,args:[]};
-  if(state.journey.resume)return {icon:'learn',label:'Resume my round',sub:'Your completed answers are saved',fn:resumeRound,args:[]};
+  if(state.journey.resume)return {icon:'learn',label:'Resume my round',sub:'Continue from your last question',fn:resumeRound,args:[]};
   if(state.journey.current)return {icon:'learn',label:'Continue my lesson',sub:'Your guardian is waiting',fn:resumeLesson,args:[]};
   // A returning day starts with memory: a short warm-up of due facts, then a Fact Trail from an earlier day. Both can be skipped.
   const today=dateKey(),offers=dayOffers(),due=offers.review?0:dueFactEntries(4).length;
   if(!offers.review&&due>=3)return {icon:'heal',label:'Warm up with facts to remember',sub:`${Math.min(4,due)} facts from earlier days · no timer`,fn:startWarmup,args:[],offer:'review'};
   // Today's expedition ends in Willowbrook: once a learning step is done, the one button leads there.
   const exp=expeditionToday();
-  if(exp.learn&&!exp.build&&!exp.keepLearning){const r=campRequest();return {icon:'camp',label:'Build in Willowbrook',sub:r&&Number.isInteger(r.each)?`${r.name} needs ${r.family} rows of ${r.each} · the last step for today`:'Use today’s gems · the last step for today',fn:visitCamp,args:[],offer:'build'};}
+  if(!helpingPoof()&&exp.learn&&!exp.build&&!exp.keepLearning){const r=campRequest();return {icon:'camp',label:'Build in Willowbrook',sub:r&&!r.noSpace&&Number.isInteger(r.each)?`${r.name} needs ${r.family} rows of ${r.each} · the last step for today`:'Use today’s gems · the last step for today',fn:visitCamp,args:[],offer:'build'};}
   const trailFam=REALM_ORDER.find(f=>state.realms[f].conquered&&realmStars(f).stars<3&&(state.realms[f].conqueredDay||'')<today);
   if(!offers.trail&&trailFam!==undefined)return {icon:'target',label:'Fact Trail facts are ready',sub:`×${trailFam} · ${factTrailProgress(trailFam).count}/13 checked · from an earlier adventure`,fn:startFactTrail,args:[trailFam],offer:'trail'};
   if(allConquered()){
-    if(!state.summitDone) return {icon:'summit', label:'Climb to the Summit', sub:'The final challenge', fn:startSummit, args:[]};
+    if(!state.summitDone) return {icon:'summit', label:'Climb to the Summit', sub:SUMMIT_STAGES[state.journey.summitStage||0].name+' · solve 3 of 4 independently', fn:startSummit, args:[]};
     return getWeakFacts().length
       ? {icon:'heal', label:'Tricky Fact Workshop', sub:'Shore up the tricky ones', fn:startWeakWorkout, args:[]}
       : {icon:'mix', label:'Mixed Mayhem', sub:'Keep every family sharp', fn:startMixedMayhem, args:[]};
@@ -2242,25 +2308,32 @@ function renderMap(){
         <div class="fam">${!isUnlocked?'ROUTE LOCKED':progress.complete?'THREE-STAR REALM':progress.steps[progress.current].short.toUpperCase()}</div>
         <div class="stars-row" aria-label="${stars} of 3 realm stars">${'<span class="earned">★</span>'.repeat(stars)}${'<span class="empty">★</span>'.repeat(3-stars)}<span class="count">${stars}/3</span></div>
       </div>
-      ${isHere?`<div class="map-you">${avatarStr()}<span class="you-tag">YOU ARE HERE</span></div>`:''}`;
+      ${isHere?`<div class="map-you ${point.x>50?'inward':''}">${avatarStr()}<span class="you-tag">YOU ARE HERE</span></div>`:''}`;
     if(isUnlocked) node.querySelector('.realm-bubble').onclick=()=>openRealm(fam);
     world.appendChild(node);
   });
   world.appendChild(summit);
+  if(summitOpen){
+    const pass=document.createElement('button');
+    pass.className='river-pass';
+    pass.innerHTML='<small>✧ &nbsp; BEYOND MOUNT TWELVE &nbsp; ✧</small>The Divided Kingdom ↑';
+    pass.onclick=RiverJourney.open;
+    summit.append(pass);
+  }
   improveMapNavigation();
   if(window.MapBackdrop)try{MapBackdrop.render($('screen-map'),mapLoreData());}catch(e){console.warn('Map backdrop',e);}
   if(chart)try{MapChart.render(world.querySelector('.map-chart'),mapChartData());}catch(e){console.warn('Map chart',e);}
   // quest banner
   const q=questText();
-  $('dq-title').textContent=state.questDone?'Daily Quest complete! ✅':q.t;
-  $('dq-sub').textContent=state.questDone?'+10 gems earned. Your progress is saved.':q.s;
+  $('dq-title').textContent=state.questDone?'Today’s gem bonus earned':'Today’s gem bonus';
+  $('dq-sub').textContent=state.questDone?'+10 gems earned.':q.s;
   $('daily-quest').classList.toggle('done',state.questDone);
   $('chest-banner').style.display = (state.chest && state.chestFrom!==todayStr()) ? 'flex':'none';
   $('map-quest-toggle').classList.toggle('has-reward',!state.questDone || $('chest-banner').style.display==='flex');
   // scroll to current realm
   setTimeout(()=>{
     const here=trail.querySelector('.here');
-    if(here) here.scrollIntoView({block:'center',behavior:(state.settings.calm||prefersReducedMotion())?'auto':'smooth'});
+    if((here||summitOpen)&&$('screen-map').classList.contains('active'))centerExplorer();
   },80);
 }
 
@@ -2294,10 +2367,11 @@ function openRealm(fam){
     <section class="realm-hero illustrated-realm">
       <h2>${r.name}</h2><div class="fam">The ×${fam} family · ${r.petName}</div>
       ${illustratedGuardian(fam)}
-      ${paintedRealmStory(fam)}
+      ${paintedRealmStory(fam,recommended)}
+      ${fam===9&&conquered?'<button class="btn secondary" onclick="visitLanternTrail()">Sensei’s Lantern Trail · Willowbrook</button>':''}
       <div class="realm-guide"><div><div class="hello">Meet ${r.petName}</div><p>${lore.intro}</p><button class="guardian-card-button" onclick="openGuardianCard(${fam})">View guardian Quest Card</button></div></div>
     </section>
-    <div class="realm-next-card"><div class="eyebrow">Recommended next</div><div class="next-title">${recommended.label}</div><button class="btn" onclick="${recommended.fn}">${icon(recommended.icon)}<span>${recommended.label}<small style="display:block;font:700 12px var(--body)">${recommended.sub}</small></span></button></div>
+    <div class="realm-next-card"><div class="eyebrow">${recommended.label}</div><div>${recommended.sub}</div></div>
     <details class="realm-more"><summary>★ ${realmStars(fam).stars}/3 · More in this realm</summary>
     ${realmProgressGuide(fam)}
     ${factTrailCard(fam)}
@@ -2319,7 +2393,7 @@ function factTrailCard(fam){
     <h3>${complete?'★ Fact Trail complete':'Star 3 · My Fact Trail'}</h3>
     <p><strong>${trail.count} of 13 checked.</strong> ${complete?'Your third star stays earned.':state.realms[fam].conquered?'Each unchecked fact needs one correct answer on your own. Your next round picks only unfinished facts.':'After star 2, take short rounds to check every fact from ×0 through ×12.'}</p>
     <ul class="fact-trail-grid">${Array.from({length:13},(_,b)=>`<li class="${trail.done.includes(b)?'checked':''}"><span aria-hidden="true">${trail.done.includes(b)?'✓':'○'}</span><strong>${fam} × ${b}</strong><small>${trail.done.includes(b)?'Checked':'To explore'}</small></li>`).join('')}</ul>
-    <p class="fact-trail-note">No timer or lives. Checked facts stay checked. Help is welcome; try that fact on your own in another round. Monsters you have already caught count as checked.</p>
+    <p class="fact-trail-note">No timer or lives. Checked facts stay checked. Help is welcome; try that fact on your own in another round. Independent products from lessons and guardian encounters count, along with monsters you have caught.</p>
   </section>`;
 }
 
@@ -2378,15 +2452,17 @@ function startQuiz(cfg){
     caughtThis:[], answer:"", locked:false, learn:cfg.mode==='learn',
     recovered:0, retry:false, reviewAdded:0, reviewCompleted:0, failedPending:false,
     baseTotal:cfg.queue.length, independentAttempts:0, grantId:makeRoundGrantId(),
-    trailStartCount:cfg.trailStartCount,
+    summitStage:cfg.summitStage,trailStartCount:cfg.trailStartCount, lessonSkip:cfg.lessonSkip===true,
   };
+  $('screen-quiz').classList.toggle('summit-active',quiz.mode==='summit');
+  $('screen-quiz').classList.toggle('siege-active',quiz.mode==='siege');
   const showdown=!!quiz.battle;
   $('screen-quiz').classList.toggle('boss-active',showdown);
   $('screen-quiz').classList.toggle('guardian-active',showdown&&quiz.mode==='boss');
   $('battle-stage').classList.toggle('on',showdown);
   $('boss-bar').style.display = quiz.boss&&!showdown?'flex':'none';
   if(showdown) renderBossBattle();
-  else if(quiz.boss){ $('boss-em').innerHTML=bossVisual(cfg.fams[0]); $('boss-hp').style.width='100%'; }
+  else if(quiz.boss){ $('boss-em').innerHTML=bossVisual(quiz.mode==='summit'?12:cfg.fams[0]); $('boss-hp').style.width='100%'; }
   $('hearts').textContent = quiz.hearts?'❤️'.repeat(quiz.hearts):'';
   $('battle-lives').textContent = showdown?'♥'.repeat(quiz.hearts):'';
   if(quiz.hearts)$('battle-lives').setAttribute('aria-label',`${quiz.hearts} hearts remaining`);else $('battle-lives').removeAttribute('aria-label');
@@ -2407,6 +2483,8 @@ function nextQ(){
   $('progress-fill').style.width=`${(quiz.idx/quiz.queue.length)*100}%`;
   // learn mode shows the strategy up front for the family
   renderQuestionContext(q);
+  if(quiz.mode==='summit')summitProgress();
+  if(quiz.mode==='siege')siegeProgress();
   qStart=performance.now();
   $('timer-track').style.visibility = quiz.timed?'visible':'hidden';
   if(quiz.timed) runTimer();
@@ -2466,7 +2544,7 @@ function checkAnswer(){
   const independent=!quiz.retry&&!q.reviewRound&&!q.assisted;
   if(independent)quiz.independentAttempts++;
   const operation=q.text.includes('÷')?'divide':q.text.includes('?')?'missing-factor':'multiply';
-  LearningJourney.record(fact(q.a,q.b),{correct:parseInt(quiz.answer,10)===q.ans,assisted:!independent,elapsed,operation,day:dateKey()});
+  LearningJourney.record(fact(q.a,q.b),{correct:parseInt(quiz.answer,10)===q.ans,assisted:!independent,modeled:!!q.strategyUsed,context:quiz.mode,elapsed,operation,day:dateKey()});
   const f=fact(q.a,q.b);
   const correct=parseInt(quiz.answer,10)===q.ans;
   if(independent)q.independentOk=correct;
@@ -2474,7 +2552,13 @@ function checkAnswer(){
   if(correct){
     sfx.ok();
     $('answer-box').classList.add('ok');
-    f.c++; f.streak++;
+    f.c++; if(independent&&!q.strategyUsed)f.streak++;
+    // Carry over independent products from the lesson and restoration, including reversed prompts.
+    // Keep the third star gated by restoration. A revealed answer or a counted model is practice.
+    if(independent&&!q.strategyUsed&&operation==='multiply'&&['lesson','boss'].includes(quiz.mode)&&q.a===quiz.fams[0]){
+      const realm=state.realms[q.a];
+      realm.trailFacts=RealmTrail.clean([...(realm.trailFacts||[]),q.b]);
+    }
     if(quiz.mode==='fact-trail'&&q.a===quiz.fams[0]){
       RealmTrail.record(state.realms[q.a],q.b,{correct:true,independent});
       // Claim immediately with the saved answer, including if the child leaves
@@ -2484,9 +2568,7 @@ function checkAnswer(){
       quiz.trailStarGems=(quiz.trailStarGems||0)+award.gems;
     }
     if(quiz.retry||q.assisted){
-      // Second-chance correct: he just read the answer. It counts for the round
-      // and for the boss's health, but it does not raise mastery and it does not
-      // count toward the pass threshold.
+      // An answer after help earns practice credit. It cannot advance restoration or mastery.
       quiz.recovered++; quiz.fastStreak=0;
       quiz.rewardProgress++;
       if(quiz.rewardProgress%4===0){ quiz.gems++; state.gems++; }
@@ -2495,12 +2577,12 @@ function checkAnswer(){
       if(!q.reviewRound) quiz.passCorrect++;
       else quiz.reviewCompleted++;
       const before=factRating(q.a,q.b);
-      if(!q.reviewRound) f.rating=Math.min(5,f.rating+1);
+      if(!q.reviewRound&&!q.strategyUsed) f.rating=Math.min(5,f.rating+1);
       if(fast){ quiz.fastStreak++; zap(); }
       else quiz.fastStreak=0;
       if(f.rating>=4) f.caught=true;
       if(f.rating>=5) f.shiny=true;
-      if(!f.bt || elapsed<f.bt) f.bt=Math.round(elapsed);
+      if(!q.strategyUsed&&(!f.bt || elapsed<f.bt)) f.bt=Math.round(elapsed);
       const boost=quiz.fastStreak>=3;
       $('streak-flame').classList.toggle('show',boost);
       // One gem for a correct answer; a fast three-answer streak adds one bonus.
@@ -2517,7 +2599,9 @@ function checkAnswer(){
     scheduleRetrieval(q,f,true,fast);
     if(quiz.battle) resolveBossTurn('correct',fast,quiz.retry||q.assisted);
     else if(quiz.boss){
-      quiz.bossHP--; $('boss-hp').style.width=`${(quiz.bossHP/quiz.total)*100}%`;
+      quiz.bossHP--;
+      if(quiz.mode==='summit')summitProgress();
+      else $('boss-hp').style.width=`${(quiz.bossHP/quiz.total)*100}%`;
       $('boss-em').style.transform='scale(.85)'; setTimeout(()=>$('boss-em').style.transform='',150);
     }
     creditLearningRound(quiz,0,true);checkpointRound(quiz.idx+1);
@@ -2527,12 +2611,12 @@ function checkAnswer(){
   } else {
     sfx.bad();
     $('answer-box').classList.add('bad');
-    f.streak=0;
+    if(!q.strategyUsed&&!q.assisted&&!quiz.retry)f.streak=0;
     quiz.fastStreak=0; $('streak-flame').classList.remove('show');
     // Only the first miss on a question costs anything. The retry is for learning,
     // not for a second helping of punishment.
     if(!quiz.retry){
-      quiz.wrong++; f.w++; f.rating=Math.max(1,f.rating-1);
+      quiz.wrong++; f.w++; if(!q.strategyUsed)f.rating=Math.max(1,f.rating-1);
       scheduleRetrieval(q,f,false,false);
       queueMissedFactForReview(q);
       // Guardian encounters have no lives: a miss brings a fresh fact later in the round.
@@ -2574,16 +2658,25 @@ function showHint(q){
     ? `💡 That one's tricky — let's build it!`
     : `The answer is ${q.ans}`;
   const reviewNote=q.reviewQueued
-    ? `<div class="hint-review-note">↻ We will revisit this fact once. Extra help is always available, and your progress is saved.</div>`
+    ? `<div class="hint-review-note">↻ We will revisit this fact once. Extra help is always available.</div>`
     : quiz.mode==='fact-trail'?'<div class="hint-review-note">This fact stays on your trail for another round. Try it on your own then. Your checked facts are safe.</div>':'';
   // Name the slip the child actually made before the general strategy.
-  const slip=Number.isInteger(q.lastGiven)&&!q.assisted?Mistakes.diagnose(q,q.lastGiven):null;delete q.lastGiven;
+  const oneLight=['lantern','transfer'].includes(q.encounter)&&q.a===9&&q.b>1&&q.ans===9*q.b&&q.lastGiven===10*q.b-1&&!q.assisted;
+  const slip=oneLight?{kind:'single-light',text:`Did you move one light or a whole rack of ${q.b}? Try taking ${q.b} from ${10*q.b}.`}:Number.isInteger(q.lastGiven)&&!q.assisted?Mistakes.diagnose(q,q.lastGiven):null;delete q.lastGiven;
   $('hint-body').innerHTML = `${slip?`<div class="hint-mistake" data-mistake="${slip.kind}">${escapeHtml(slip.text)}</div>`:''}<div class="hint-strategy-label">${strategy.label}</div><div>${strategy.body}${sayBtn((slip?slip.text+' ':'')+strategy.body)}</div>${workedExample(q)}${reviewNote}`;
-  sayAuto((slip?slip.text+' ':'')+strategy.body);
+  if(oneLight){
+    const details=document.createElement('details');details.className='trail-solution';
+    details.innerHTML='<summary>Show how Sensei solves it</summary>';
+    while($('hint-body').children.length>1)details.append($('hint-body').children[1]);
+    $('hint-body').append(details);
+  }
+  sayAuto(oneLight?slip.text:(slip?slip.text+' ':'')+strategy.body);
   $('hint-btn').textContent = quiz.failedPending?'Save and see my next step':canRetry ? 'Got it — try again!' : 'Next question →';
   $('hint-card').style.display='block';
   $('keypad').style.display='none';
+  $('hint-body').scrollTop=0;
   $('hint-btn').focus({preventScroll:true});
+  $('hint-card').scrollIntoView?.({block:'nearest'});
 }
 /* First miss hands the question back so he types the answer he just learned —
    that retype is the rep. Second miss reveals it and moves on. */
@@ -2636,12 +2729,13 @@ function finishQuiz(failed=false){
     headline="So close!"; em="💪"; sub=`You need ${qz.needCorrect} correct. Train and try again!`;
   } else if(qz.mode==='boss' && passed){
     const fam=qz.fams[0];
-    const first=!state.realms[fam].conquered;
+    const first=!state.realms[fam].conquered,previousRoutes=unlockedFamilies();
     state.realms[fam].conquered=true;if(first)state.realms[fam].conqueredDay=dateKey();
-    state.journey.activeFamily=REALM_ORDER[REALM_ORDER.indexOf(fam)+1]??null;
+    const following=REALM_ORDER[REALM_ORDER.indexOf(fam)+1];
+    if(first)state.journey.activeFamily=following??null;
     headline=first?"Second star earned!":"Realm restored again!"; em="⚔️";
-    const next=unlockedFamilies(); const newest=next[next.length-1];
-    sub = first && newest!==fam ? `${REALMS[newest].name} (the ×${newest}s) is unlocked! ⛰️` : `${REALMS[fam].petName} is glad you came back.`;
+    const newest=following;
+    sub = first && newest!==undefined && !previousRoutes.includes(newest) ? `${REALMS[newest].name} (the ×${newest}s) is unlocked! ⛰️` : `${REALMS[fam].petName} is glad you came back.`;
     if(first){
       if(fam===0&&state.journey.zeroChapter)state.journey.zeroKit=true;
       newPiece=REALM_PIECES[fam];
@@ -2654,12 +2748,16 @@ function finishQuiz(failed=false){
     headline="Camp Defended!"; em="🛡️"; sub=`Siege victory ${state.siegeWins}! Your camp is safe and the bonus round is ready for another rematch.`;
   } else if(qz.mode==='siege'){
     headline="The raider broke through!"; em="🏕️"; sub="Nothing at camp was lost. Train your mixed facts and defend it again!";
-  } else if(qz.mode==='summit' && passed){
+  } else if(qz.mode==='summit' && passed&&(qz.summitStage===undefined||qz.summitStage===2)){
     const firstSummit=!state.summitDone;
-    state.summitDone=true; headline="YOU CONQUERED MOUNT TWELVE!"; em="🏆"; sub="Every realm restored. Keep your friendships and revisit facts at your own pace.";
+    state.summitDone=true;state.journey.summitStage=0;
+    headline="Mount Twelve shines!";em="🏆";sub="Every realm restored. Your summit beacon now shines over Willowbrook.";
     if(firstSummit) newPiece=SUMMIT_PIECE;
+  } else if(qz.mode==='summit'&&passed){
+    state.journey.summitStage=qz.summitStage+1;
+    headline=SUMMIT_STAGES[qz.summitStage].name+' complete!';sub='Checkpoint reached. Rest here or keep climbing with fresh hearts.';em='🏔️';
   } else if(qz.mode==='summit'){
-    headline="The summit storm pushed you back!"; em="🌨️"; sub="Sharpen your weak facts and climb again!";
+    headline="Rest on the mountain";em="🏔️";sub="The dragon will wait. Keep your completed climbs and try this stretch again.";
   } else {
     headline = acc>=0.9?"Amazing round!":acc>=0.7?"Great climbing!":"Good training!";
     em = acc>=0.9?"🌟":acc>=0.7?"🎉":"💪";
@@ -2681,26 +2779,34 @@ function finishQuiz(failed=false){
     : `<button class="btn ghost" onclick="showScreen('screen-map')">${icon('map')} Map</button>`;
   const fam1=qz.fams.length===1&&REALMS[qz.fams[0]]?qz.fams[0]:null,next=resultNextSteps(qz,passed,failed,journeyOutcome,fam1);
   const news=[
-    newPiece?`<div class="piece-reveal"><div class="pem">${newPiece.em}</div><div class="pnm">${newPiece.name} unlocked!</div><div class="psub">A keepsake from your restored realm</div><button class="btn gold small" onclick="goPlace('${newPiece.id}')">Visit Guardian Grove →</button></div>`:'',
+    newPiece&&qz.mode!=='summit'?`<div class="piece-reveal"><div class="pem">${newPiece.em}</div><div class="pnm">${newPiece.name} unlocked!</div><div class="psub">A keepsake from your restored realm</div><button class="btn gold small" onclick="goPlace('${newPiece.id}')">Visit Guardian Grove →</button></div>`:'',
     newBlueprints.length?`<div class="piece-reveal blueprint-reveal"><div class="pnm">New camp blueprints!</div><div class="psub">${CampV2.content.milestones[Math.max(0,campMasteredCount()-1)]||'Explore your camp toolkit'}</div><button class="btn secondary small" onclick="visitCamp()">See camp upgrades →</button></div>`:'',
     qz.mode==='lesson'&&qz.fams[0]===2&&state.journey.lessons[2]?.completed?'<div class="piece-reveal"><div class="pnm">Twix’s building kit</div><p>Six path stones, two deck pieces, and a lantern are ready in Willowbrook. Build a crossing of your own.</p></div>':'',
     qz.mode==='boss'&&qz.fams[0]===0&&passed&&state.journey.zeroKit?zeroRewardMarkup():'',
     qz.caughtThis.length?`<div class="piece-reveal"><div class="pnm">Monsters ${qz.caughtThis.some(c=>c.shiny)?'caught & shined':'caught'}!</div><div class="caught-list">${qz.caughtThis.slice(0,6).map(c=>`<div class="caught-monster ${c.shiny?'shiny':''}"><span class="em">${c.shiny?'✨':''}${monsterFor(c.a,c.b)}</span>${Math.min(c.a,c.b)}×${Math.max(c.a,c.b)}</div>`).join('')}</div></div>`:''
   ].filter(Boolean);
-  const summary=Rounds.summary(qz,starReward.gems);
+  const extraGems=state.gems-beforeRoundRewards;
+  const summary=Rounds.summary(qz,starReward.gems)+(extraGems>0?` · +${extraGems} bonus gems`:'');
   const starLine=fam1!==null&&state.realms[fam1].conquered?`<p class="result-star-line" aria-label="${realmStars(fam1).stars} of 3 stars">${realmStars(fam1).stars===3?'⭐ 3 of 3 stars · Three-star realm':`⭐ ${realmStars(fam1).stars} of 3 stars · Fact Trail ${factTrailProgress(fam1).count}/13`}</p>`:'';
   // One primary next step, one alternative, and a calm way to stop. Camp news waits in one row.
   // When building is all that is left of today's expedition, it becomes the one gold button.
-  const buildNext=expeditionToday().learn&&!expeditionToday().build&&!['siege','readiness','placement'].includes(qz.mode);
+  const lanternNext=qz.mode==='boss'&&fam1===9&&passed&&!state.campV2?.lanternSite;
+  const cozyNext=qz.mode==='boss'&&fam1===0&&passed&&newPiece&&state.journey.zeroKit;
+  const crossing=allConquered()&&!state.river?.seen&&passed&&(qz.mode==='boss'||(qz.mode==='summit'&&state.summitDone));
+  const buildNext=qz.mode!=='summit'&&!lanternNext&&!cozyNext&&!helpingPoof()&&!expeditionToday().keepLearning&&expeditionToday().learn&&!expeditionToday().build&&!['siege','readiness','placement'].includes(qz.mode);
   $('results-body').innerHTML=`
+    ${saveWarningMarkup()}
     <div class="big-em">${resultVisual}</div>
     <h2>${headline}</h2>
     <div class="sub">${sub}</div>
     ${starLine}
     ${expeditionStrip()}
     <div class="result-next">
-      ${buildNext?'<button class="btn gold" data-expedition="build" onclick="visitCamp()">Build in Willowbrook · last step for today</button>':''}
-      <button class="btn ${buildNext?'result-alt':'gold'}" onclick="${next.primary.action}">${next.primary.label}</button>
+      ${lanternNext?'<button class="btn gold" onclick="visitLanternTrail()">Hang Sensei’s four lanterns →</button>':''}
+      ${cozyNext?'<button class="btn gold" onclick="visitCamp()">Make my tent cozy · free</button>':''}
+      ${buildNext&&!crossing?'<button class="btn gold" data-expedition="build" onclick="visitCamp()">Build in Willowbrook · last step for today</button>':''}
+      <button class="btn ${(buildNext&&!crossing)||cozyNext||lanternNext?'result-alt':'gold'}" onclick="${next.primary.action}">${next.primary.label}</button>
+      ${crossing?'<button class="btn result-alt" onclick="RiverJourney.open()">A light beyond Mount Twelve →</button>':''}
       ${next.secondary?`<button class="btn result-alt" onclick="${next.secondary.action}">${next.secondary.label}</button>`:''}
     </div>
     <p class="result-summary">${summary}</p>
@@ -2708,18 +2814,28 @@ function finishQuiz(failed=false){
     <details class="result-news"><summary>🏕️ My camp project</summary><div id="result-camp-goal">${campGoalMarkup()}</div><button class="btn secondary small" onclick="visitCamp()">Go to Willowbrook</button></details>
     <div class="result-next result-end">
       <button class="btn ghost" onclick="finishToday()">Finish for today</button>
-      <details><summary>More choices</summary><div class="btn-row">${returnButton}<button class="btn ghost" onclick="repeatLast()">Again</button></div></details>
+      <details><summary>More choices</summary><div class="btn-row">${returnButton}${qz.mode==='summit'?'':'<button class="btn ghost" onclick="repeatLast()">Again</button>'}</div></details>
     </div>
-    <p class="result-save-note">Your progress is saved. Map stars are permanent realm milestones.</p>`;
+    <p class="result-save-note" data-save-success>Your progress is saved. Map stars are permanent realm milestones.</p>`;
   lastConfig._repeat=true;
   showScreen('screen-results');
   cheerExpedition();
-  saveState();
+  flushProfileSave();
 }
 /* Supplies realm names and progress to the pure Rounds.nextSteps rule. */
+function visitUnlockedRealm(fam){
+  if(!unlockedFamilies().includes(fam)){showScreen('screen-map');return;}
+  state.journey.activeFamily=fam;
+  saveState();
+  openRealm(fam);
+}
 function resultNextSteps(qz,passed,failed,outcome,fam){
+  if(qz.mode==='summit'){
+    const finale=passed&&(qz.summitStage===2||qz.summitStage===undefined);
+    return {primary:finale?{action:'visitBeacon()',label:'See my beacon in Willowbrook'}:{action:'startSummit()',label:(passed?'Climb to ':'Try again · ')+SUMMIT_STAGES[state.journey.summitStage||0].name}};
+  }
   const upcoming=fam!==null?REALM_ORDER[REALM_ORDER.indexOf(fam)+1]:undefined,trail=fam!==null?factTrailProgress(fam):null;
-  return Rounds.nextSteps({mode:qz.mode,passed,failed,outcome,fam,pet:fam!==null?REALMS[fam].petName:'',upcoming:upcoming!==undefined?{name:REALMS[upcoming].name}:null,stars:fam!==null?realmStars(fam).stars:0,trailCount:trail?.count||0,trailRemaining:trail?.remaining.length||0});
+  return Rounds.nextSteps({mode:qz.mode,passed,failed,outcome,fam,pet:fam!==null?REALMS[fam].petName:'',upcoming:upcoming!==undefined?{family:upcoming,name:REALMS[upcoming].name}:null,stars:fam!==null?realmStars(fam).stars:0,trailCount:trail?.count||0,trailRemaining:trail?.remaining.length||0});
 }
 let lastConfig={};
 function repeatLast(){ if(lastConfig.fn) lastConfig.fn(...lastConfig.args); }
@@ -2744,7 +2860,11 @@ function startFactTrail(fam){
   activeRealm=fam;
   lastConfig={fn:startFactTrail,args:[fam]};
   dayOffers().trail=true;
-  const queue=LearningItems.trail(trail.remaining,5).map(b=>({a:fam,b,text:`${fam} × ${b}`,ans:fam*b,prompt:'One correct answer on your own checks this fact. Take all the time you need.'}));
+  const queue=LearningItems.trail(trail.remaining,5).map((b,i)=>{
+    if(fam===0&&i%3===0)return {a:0,b,text:`${b} × 0`,ans:0,prompt:`${b} empty baskets. How many seeds altogether?`};
+    if(fam===0&&i%3===1)return {a:0,b,text:`0 × ${b}`,ans:0,prompt:`No baskets were delivered. Each would hold ${b} seeds. How many seeds arrived?`};
+    return {a:fam,b,text:`${fam} × ${b}`,ans:fam*b,prompt:'One correct answer on your own checks this fact. Take all the time you need.'};
+  });
   startQuiz({mode:'fact-trail',fams:[fam],queue,timed:false,trailStartCount:trail.count,title:`Star 3 · ×${fam} Fact Trail`});
 }
 function challengeLength(){return 6;}
@@ -2785,7 +2905,7 @@ function createBossBattle(fam,total,needCorrect,configOverride=null){
 function battleProgress(battle=quiz&&quiz.battle){ return battle?1-(battle.hp/battle.maxHP):0; }
 function battlePhaseIndex(battle=quiz&&quiz.battle){
   const progress=battleProgress(battle);
-  return progress>=.68?2:progress>=.34?1:0;
+  return Math.min(2,Math.floor(progress*3+1e-7));
 }
 function battleLaneMarkup(battle){
   const active=Math.round(battleProgress(battle)*4);
@@ -2827,6 +2947,7 @@ function updateBossBattleUI(){
   $('battle-stage').style.setProperty('--boss-x',`${1+Math.max(0,2-phase)*1.5}%`);
   [...$('battle-charge').children].forEach((pip,i)=>pip.classList.toggle('on',i<battle.charge));
   $('battle-charge').setAttribute('aria-label',`Special move ${battle.charge} of 3 charged`);
+  if(quiz.mode==='siege')siegeProgress();
   if(quiz.mode==='boss')updateGuardianEncounterProgress();
   else for(const key of ['role','aria-label','aria-valuemin','aria-valuemax','aria-valuenow','aria-valuetext'])$('battle-hp').parentElement.removeAttribute(key);
 }
@@ -2864,37 +2985,39 @@ function resolveBossTurn(outcome,fast=false,retry=false){
     battle.charge=Math.min(3,battle.charge+1);
     const special=battle.charge>=3;
     battle.lastAction=special?'special':'strike';
-    if(special){ announceBattle(battle.config.phases[battlePhaseIndex(battle)],'Three independent answers! Your guardian lights the way.'); battle.charge=0; }
+    if(special){ announceBattle(battle.config.phases[battlePhaseIndex(battle)],restoring?'Three discoveries light the way.':'Three answers! The campfire burns brighter.'); battle.charge=0; }
     animateBattle(special?'special-hit':'hero-hit');
   } else {
     battle.position=Math.max(0,battle.position-1); battle.charge=0; battle.lastAction='boss';
-    announceBattle(restoring?'Let’s build the idea together':`${battle.config.name} attacks!`,restoring?'Your guardian will show a strategy. Try it, then keep exploring.':'Use the strategy hint, then block it on the retry.');
+    announceBattle(restoring?'Let’s build the idea together':'Try another way',restoring?'Your guardian will show a strategy. Try it, then keep exploring.':'Use the hint to hold your ground.');
     animateBattle('boss-hit');
   }
   quiz.bossHP=battle.hp;
   updateBossBattleUI();
   const newPhase=battlePhaseIndex(battle);
   if(outcome==='correct'&&!retry&&!battle.lastAction.includes('special')&&newPhase!==oldPhase){
-    announceBattle(battle.config.phases[newPhase],restoring?'Your discoveries are bringing this place to life.':newPhase===2?'The threat is weakening. Restore the realm!':'The battle has changed. Keep climbing!');
+    announceBattle(battle.config.phases[newPhase],restoring?'Your discoveries are bringing this place to life.':newPhase===2?'One last barricade to protect.':'The first barricade is secure.');
   }
 }
 function startBoss(fam){
   if(!canStartBoss(fam)){toast("Pass the Realm Challenge first. Then your guardian is ready for you.");return;}
   if(fam===0&&state.journey.zeroChapter){startZeroEncounter();return;}
   lastConfig={fn:startBoss,args:[fam]};
-  // boss mixes hardest facts of this family + previously conquered hard facts
+  // The last three questions are spare discoveries after supported answers.
   const queue=encounterQuestions(fam,Math.max(4,roundLen()-3));
-  const prior=conqueredFamilies();
-  for(let i=0;i<3;i++){
-    const f = prior.length? prior[Math.floor(Math.random()*prior.length)] : fam;
-    queue.push(makeQ(f, 4+Math.floor(Math.random()*9)));
-  }
-  // Hearts are the gate — needCorrect is set to match so there is exactly one
-  // rule to understand: run out of hearts and the boss wins.
+  // Keep restoration in this realm. Mixed review belongs in the warm-up.
+  for(const b of LearningItems.pickAmounts(3,{avoid:queue.map(q=>q.b)}))queue.push(makeQ(fam,b));
   const chapter=GuardianChapters.chapters[fam];
   const config=chapter?{...bossBattleConfig(fam),name:chapter.goal,kicker:`×${fam} · GUARDIAN RESTORATION`,healthLabel:'Restoration remaining',mechanic:'Your discoveries restore the realm',intro:`${REALMS[fam].petName} is beside you. ${chapter.goal}.`,phases:chapter.phases}:undefined;
   startQuiz({mode:'boss',fams:[fam],queue,timed:false,hearts:0,needCorrect:queue.length-3,boss:bossEmoji(fam),battle:true,battleConfig:config,title:chapter?chapter.goal:'Restore the realm'});
-  toast(chapter?`${REALMS[fam].petName} is ready. Restore this place together.`:`${bossName(fam)} guards the path. Win the showdown!`);
+  // The restoration header already describes the objective.
+}
+function siegeProgress(){
+  const b=quiz.battle,done=b.maxHP-b.hp;
+  $('q-count').textContent='Camp Siege · '+done+'/'+b.maxHP+' secured';
+  $('battle-hp').style.width=(100*done/b.maxHP)+'%';
+  $('battle-health-title').textContent='Barricades protected';
+  $('battle-hp-copy').textContent=Math.floor(3*done/b.maxHP)+'/3';
 }
 function startCampSiege(){
   const fams=conqueredFamilies();
@@ -2908,14 +3031,13 @@ function startCampSiege(){
   }
   const config={
     ...bossBattleConfig(attacker),effect:'siege',art:'art/battle/bg-battle-camp-siege-portrait.webp',
-    kicker:'BONUS ROUND · CAMP SIEGE',realm:'Base Camp',healthLabel:'Raider strength',
+    kicker:'CAMP SIEGE',realm:'Willowbrook',name:'Protect Willowbrook',healthLabel:'Barricades protected',
     mechanic:'Hold the camp shield',intro:`${bossName(attacker)} is testing the camp defenses. Protect all three barricades!`,
     phases:['Raise the Barricade','Hold the Campfire','Protect the Lodge']
   };
   lastConfig={fn:startCampSiege,args:[]};
   activeRealm=null;
   startQuiz({mode:'siege',fams,queue:queue.sort(()=>Math.random()-.5),timed:false,hearts:heartCt(),needCorrect:queue.length-heartCt(),boss:bossEmoji(attacker),battle:true,battleFam:attacker,battleConfig:config,title:'Camp Siege'});
-  toast(`${bossName(attacker)} is raiding Base Camp. Defend it!`);
 }
 function bossEmoji(fam){ return {0:'🌫️',1:'🪞',10:'🏗️',2:'🌊',5:'🦑',11:'🗼',3:'🦍',4:'🗿',9:'🥷',6:'⚙️',12:'🐲',8:'🧊',7:'⛈️'}[fam]||'👹'; }
 function bossName(fam){ return {0:'The Vanishing Fog',1:'The Mirror Spirit',10:'The Mega Machine',2:'The River Serpent',5:'The Harbor Kraken',11:'The Tower Twins',3:'The Jungle King',4:'The Stone Golem',9:'The Ninja Master',6:'The Circuit Breaker',12:'The Clock Dragon',8:'The Ice Titan',7:'The Storm Lord'}[fam]||'The Boss'; }
@@ -2923,17 +3045,26 @@ function bossVisual(fam, cls=''){
   const art=`art/boss/boss-${fam}.png`;
   return `<span class="boss-visual ${cls}" role="img" aria-label="${bossName(fam)}" style="--boss-art:url('${art}')"><span class="boss-visual-emoji" aria-hidden="true">${bossEmoji(fam)}</span><span class="boss-visual-image" aria-hidden="true"></span><img class="boss-visual-probe" src="${art}" alt="" decoding="async" onload="this.parentElement.classList.add('art-ready')" onerror="this.remove()"></span>`;
 }
+const SUMMIT_STAGES=[
+  {name:'Ice Pass',art:8,facts:[[4,8],[5,9],[8,6],[8,7]],story:'Cross the ice. Solve three of four on your own.'},
+  {name:'Storm Ridge',art:7,facts:[[7,8],[7,6],[7,9],[7,12]],story:'Repair the windbreak with groups of five and two.'},
+  {name:'Beacon Peak',art:12,facts:[[9,8],[9,12],[12,6],[12,8]],story:'Help the Clock Dragon light the summit beacon.'}
+];
+function summitProgress(){
+  const i=quiz.summitStage??2,stage=SUMMIT_STAGES[i],done=quiz.passCorrect;
+  $('boss-bar').style.backgroundImage=`linear-gradient(90deg,#10173330,#16183eca),url("art/battle/bg-battle-x${stage.art}-portrait.webp")`;
+  $('summit-stage').textContent=`${stage.name} (${i+1}/3) · ${done} of ${quiz.total} solved`;
+  $('boss-hp').style.width=Math.min(100,100*done/quiz.needCorrect)+'%';
+  $('q-count').textContent='Mount Twelve · '+quiz.needCorrect+' on your own';
+}
+function visitBeacon(){visitCamp();campV2Session?.openBeacon();}
 function startSummit(){
-  if(!allConquered()){toast("Restore all thirteen realms to open the summit");return;}
+  if(!allConquered()){toast('Restore all thirteen realms to open the summit');return;}
+  activeRealm=null;
+  const i=state.journey.summitStage||0,stage=SUMMIT_STAGES[i];
+  const queue=LearningItems.shuffle(stage.facts).map(([a,b])=>({a,b,text:`${a} × ${b}`,ans:a*b,prompt:stage.story}));
   lastConfig={fn:startSummit,args:[]};
-  const queue=[];
-  // hardest facts across all families
-  const hard=[[7,8],[6,7],[8,9],[7,12],[6,8],[9,12],[7,7],[8,8],[6,9],[8,12],[7,9],[6,12]];
-  hard.forEach(([a,b])=>queue.push(makeQ(a,b)));
-  const filler=Math.max(2,roundLen()-4);
-  for(let i=0;i<filler;i++){ const f=REALM_ORDER[Math.floor(Math.random()*13)]; queue.push(makeQ(f,Math.floor(Math.random()*13))); }
-  startQuiz({mode:'summit',fams:REALM_ORDER,queue:queue.sort(()=>Math.random()-.5),timed:false,hearts:heartCt(),needCorrect:queue.length-heartCt(),boss:'🐉',title:'The 12s Summit'});
-  toast("⛰️ The final climb! The Summit Dragon guards the peak!");
+  startQuiz({mode:'summit',summitStage:i,fams:REALM_ORDER,queue,timed:false,hearts:heartCt(),needCorrect:3,boss:'🐉',title:stage.name});
 }
 
 /* =====================================================
@@ -2948,7 +3079,7 @@ function renderHall(){
     ? {title:'Daily Review',copy:`${due.length} fact${due.length===1?' is':'s are'} ready for a spaced recall check today. No timer.`,fn:'startDailyReview()',icon:'repeat'}
     : weak.length
     ? {title:'Tricky Fact Workshop',copy:`Coach the ${weak.length} fact${weak.length===1?'':'s'} that need the most help. No timer.`,fn:'startWeakWorkout()',icon:'heal'}
-    : {title:`×${currentFamily()} Realm Practice`,copy:'The best next workout for your current climb.',fn:"hallStart('practice')",icon:'target'};
+    : {title:`×${currentFamily()} Realm Practice`,copy:'The best next workout for your current climb.',fn:`hallStart('practice',[${currentFamily()}])`,icon:'target'};
   $('hall-body').innerHTML=`
     <div class="training-hero">${icon(recommended.icon)}<div class="copy"><span class="sect-label" style="margin:0;color:#765411">Recommended workout</span><strong>${recommended.title}</strong><p>${recommended.copy}</p><button class="btn" onclick="${recommended.fn}">${icon('spark')} Start workout</button></div></div>
     <div class="training-family-panel"><div class="sect-label">Choose unlocked families</div><div class="fam-pick" id="fam-pick"></div><p id="hall-note" style="color:#B7AEE8;font-size:11.5px;font-weight:700;margin-top:9px"></p></div>
@@ -2978,9 +3109,10 @@ function renderHall(){
   $('division-btn').disabled = conqueredFamilies().length===0;
 }
 function hallFams(){ const selected=[...hallSel].filter(f=>unlockedFamilies().includes(f));return selected.length?selected:[currentFamily()]; }
-function hallStart(kind){
-  const fams=hallFams();
-  lastConfig={fn:hallStart,args:[kind]};
+function hallStart(kind,selection=hallFams()){
+  const fams=selection.filter(f=>unlockedFamilies().includes(f));
+  if(!fams.length)return;
+  lastConfig={fn:hallStart,args:[kind,fams]};
   const queue=[];
   const per=Math.max(4, Math.ceil(roundLen()/fams.length));
   fams.forEach(f=>queue.push(...weightedFamilyFacts(f,per)));
@@ -3161,6 +3293,7 @@ function renderParent(){
   }
   // suggested plan
   const fam=currentFamily();
+  const modelled=Object.values(state.facts).reduce((n,f)=>n+(LearningJourney.evidence(f)?.modeled||0),0);
   const plan = due.length
     ? `Start with Daily Review (${due.slice(0,4).map(([k])=>k.replace('*','×')).join(', ')}${due.length>4?'…':''}), then stop or play one short ×${fam} round.`
     : weak.length
@@ -3174,13 +3307,14 @@ function renderParent(){
       <p>Facts return after gradually longer gaps. A miss shortens the gap so it is practiced again soon.</p>
       <div class="retention-grid"><div class="retention-stat"><strong>${retention.due}</strong><span>Due today</span></div><div class="retention-stat"><strong>${retention.soon}</strong><span>Due next 7 days</span></div><div class="retention-stat"><strong>${retention.secure}</strong><span>Recalled after 14+ days</span></div><div class="retention-stat"><strong>${retention.accuracy===null?'—':retention.accuracy+'%'}</strong><span>Recent independent retrieval</span></div></div>
       <div class="retention-meter" aria-label="${retention.learned?Math.round(retention.secure/retention.learned*100):0}% of practiced facts are secure"><span style="width:${retention.learned?Math.round(retention.secure/retention.learned*100):0}%"></span></div>
-      <p style="font-size:12px">Percentage uses ${retention.recent} first attempts from the past 7 days (at most 240 recent records). Immediate corrections are excluded.</p><p style="font-size:12px"><b>${retention.secure} of ${retention.learned}</b> practiced facts were correctly recalled after a gap of at least two weeks.${due.length?` Due first: ${due.map(([k])=>k.replace('*','×')).join(', ')}.`:' Nothing is overdue today.'}</p>
+      <p style="font-size:12px">${modelled} attempts using a visible model across all visits. These are tracked separately from independent recall.</p><p style="font-size:12px">Percentage uses ${retention.recent} first attempts from the past 7 days (at most 240 recent records). Immediate corrections are excluded.</p><p style="font-size:12px"><b>${retention.secure} of ${retention.learned}</b> practiced facts were correctly recalled after a gap of at least two weeks.${due.length?` Due first: ${due.map(([k])=>k.replace('*','×')).join(', ')}.`:' Nothing is overdue today.'}</p>
     </div>
     <div class="card"><h3>${icon('cards')} Family progress</h3><div style="margin-top:8px">${chips}</div></div>
     <div class="card"><h3>${icon('heal')} Needs attention</h3>
       ${weak.length?`<div class="weak-list">${weak.map(k=>`<span class="weak-pill">${k.replace('*','×')}</span>`).join('')}</div>`:'<p>No struggling facts right now. 🎉</p>'}
       ${slow.length?`<p style="margin-top:10px"><b>Accurate but slow</b> (can take their time): ${slow.map(k=>k.replace('*','×')).join(', ')}</p>`:''}
     </div>
+    ${state.river?.seen?`<div class="card"><h3>The Divided Kingdom</h3><p>${RiverQuest.level(state.river)} of 3 places restored · ${state.river.rounds.reduce((a,b)=>a+b,0)} shipments completed with visual models.</p><p>Ask your explorer to show how 24 paddles fit 4 wheels, then how many wheels 6 paddles each will fill. These are guided tasks and count separately from independent fact recall.</p></div>`:''}
     <div class="card"><h3>${icon('spark')} Habit</h3><p>Learning visits in the past week: <b>${state.journey.days.filter(d=>dayDistance(d)>=0&&dayDistance(d)<7).length}</b> • Gems: <b>${state.gems}</b> • Quest today: <b>${state.questDone?'done':'not yet'}</b></p></div>
     <div class="card"><h3>${icon('target')} Fact heatmap (row × column)</h3>
       <p style="margin-bottom:8px;font-size:12px">Gray = undiscovered • Rust / amber = befriending • Green = companion • Gold = shiny companion</p>
@@ -3777,7 +3911,7 @@ let heldPiece=null,pendingUpgrade=null,campUndo=null;
 function campMasteredCount(){return REALM_ORDER.filter(f=>state.realms[f]?.trial||(state.realmRewardStars[f]||0)>=1).length;}
 function isCampTester(){const p=profileBook.profiles.find(p=>p.id===activeProfileId);return !!p?.qa;}
 function campReviewQuestions(){const due=dueFactEntries(40).map(([key])=>{const [a,b]=key.split('*').map(Number);return {a,b};}).filter(q=>unlockedFamilies().includes(q.a)||unlockedFamilies().includes(q.b));const result=due.slice(0,2).map(q=>({a:q.a,b:q.b}));for(const q of weightedFamilyFacts(currentFamily(),3,false))if(result.length<2&&!result.some(p=>fkey(p.a,p.b)===fkey(q.a,q.b)))result.push({a:q.a,b:q.b});while(result.length<2)result.push({a:currentFamily(),b:LearningItems.pickAmounts(1,{avoid:result.map(r=>r.b)})[0]});return result;}
-function recordCampReview(event){if(!event.firstTry)return;const f=fact(event.a,event.b);LearningJourney.record(f,{correct:event.correct,day:dateKey(),operation:'multiply'});if(event.correct){f.c++;f.rating=Math.min(5,f.rating+1);f.streak++;if(f.rating>=4)f.caught=true;if(f.rating>=5)f.shiny=true;}else{f.w++;f.streak=0;f.rating=Math.max(1,f.rating-1);}scheduleRetrieval(event,f,event.correct,false,{mode:'camp-review',retry:false});saveState();}
+function recordCampReview(event){if(!event.firstTry)return;const f=fact(event.a,event.b);LearningJourney.record(f,{correct:event.correct,day:dateKey(),operation:event.operation||'multiply',context:event.activity||'camp',modeled:event.modeled===true});if(event.correct)f.c++;else f.w++;if(!event.modeled){if(event.correct){f.rating=Math.min(5,f.rating+1);f.streak++;if(f.rating>=4)f.caught=true;if(f.rating>=5)f.shiny=true;}else{f.streak=0;f.rating=Math.max(1,f.rating-1);}}scheduleRetrieval(event,f,event.correct,false,{mode:'camp-review',retry:false});saveState();}
 let campV2Session=null;
 function resetCampEditor(){
   if(campV2Session){campV2Session.dispose();campV2Session=null;}
@@ -3789,13 +3923,23 @@ function resetCampEditor(){
    A brand-new explorer's first order is Poof's little 2 × 3 garden, before any lesson. */
 function campRequest(){
   const day=dateKey(),n=Math.floor(Date.now()/864e5);
+  const camp=state.campV2;
+  // Resume an accepted order on its original terms even after midnight.
+  const order=camp?.order;
+  if(order&&typeof order.key==='string'&&/^\d{4}-\d\d-\d\d:/.test(order.key)&&REALMS[order.rows]){
+    const first=order.first===true||(!state.journey.firstGarden&&order.rows===2&&order.cols===3&&!state.journey.lessons[0]?.completed&&order.first===undefined);
+    return {family:order.rows,each:order.cols,day:order.key.split(':')[0],name:REALMS[first?0:order.rows].petName.split(' ')[0],first};
+  }
   const started=REALM_ORDER.some(f=>state.realms[f].trial||state.realms[f].conquered||state.journey.lessons[f]?.completed);
   if(!started)return state.journey.firstGarden?null:{family:2,each:3,day,name:REALMS[0].petName.split(' ')[0],first:true};
   const pool=REALM_ORDER.filter(f=>state.realms[f].conquered||state.journey.lessons[f]?.completed);if(!pool.length)return null;
   const cur=currentFamily(),f=pool.includes(cur)&&cur>=2?cur:pool[(n+5)%pool.length],name=REALMS[f].petName.split(' ')[0];
   if(f<2)return {family:f,day,name};
   const all=[2,3,4,5,6],need=all.filter(b=>factRating(f,b)<4),from=need.length?need:all;
-  return {family:f,each:from[n%from.length],day,name};
+  const each=from[n%from.length];
+  if(!camp||!CampV2.validSave(camp))return {family:f,each,day,name};
+  const size=CampV2.fitOrder(camp,f,each);
+  return size?{family:f,each:size,day,name}:{family:f,each,day,name,noSpace:true};
 }
 function enterCampV2(){
   if(campV2Session)return;
@@ -3812,10 +3956,13 @@ function enterCampV2(){
     campNotice=names?'Willowbrook changed a little, so some things went back into your backpack: '+names+'.':'Your camp view was reset so you can find your way around again.';}
   state.campV2=CampV2.syncProgress(state.campV2,campMasteredCount(),isCampTester());
   migrateToWillowbrook();
-  markExpedition('build');if(expeditionView().cheer){markExpedition('cheered');if(!campNotice)campNotice='Today’s expedition is complete! Build for as long as you like.';}
+  // Only a successful camp action completes Build. Visiting alone leaves it available.
   const owner=activeProfileId;
+  if(state.summitDone)state.campV2.summitBeacon=true;
+  if(state.river?.solved===4)state.campV2.millEarned=true;
   try{
   campV2Session=CampV2.mount(host,{profileId:owner,currentProfileId:()=>activeProfileId,
+    onRiver:allConquered()?RiverJourney.open:null,
     getSave:()=>state.campV2,setSave:next=>{if(owner===activeProfileId){state.campV2=next;state.gems=next.gems;saveState();updateChips();}},
     guardians:REALM_ORDER.map(family=>({family,name:REALMS[family].petName,color:REALMS[family].color,defeated:!!state.realms[family].conquered})),
     companions:state.campMonsterFavorites.map(key=>{const [a,b]=key.split('*').map(Number);return {key,a,b,...monsterIdentity(a,b)};}),
@@ -3824,10 +3971,12 @@ function enterCampV2(){
     today:Math.floor(Date.parse(dateKey())/864e5),
     postcards:()=>{try{return JSON.parse(localStorage.getItem('tq-postcards:'+owner)||'[]');}catch{return [];}},
     savePostcard:url=>{try{const list=JSON.parse(localStorage.getItem('tq-postcards:'+owner)||'[]');localStorage.setItem('tq-postcards:'+owner,JSON.stringify([url,...list].slice(0,3)));}catch{}},
-    onSound:campSound,onPlace:setCampPlace,notice:campNotice,onToggleSound:()=>{state.settings.ambience=!state.settings.ambience;saveState();syncCampAmbience();},soundOn:()=>!!state.settings.ambience,
+    onSound:campSound,onPlace:setCampPlace,notice:campNotice,onToggleSound:()=>{if(sessionQuiet){toggleQuiet();return;}state.settings.ambience=!state.settings.ambience;saveState();syncCampAmbience();},soundOn:()=>!sessionQuiet&&!!state.settings.ambience,
     onCompanion:(a,b)=>{showScreen('screen-monsters');openMonsterCard(a,b);},
     tester:isCampTester(),reviewQuestions:campReviewQuestions,onReview:recordCampReview,
     // One guardian from the grove makes a request each day, shaped by its own family.
+    onBuild:()=>{markExpedition('build');saveState();},
+    onGardenDelivered:()=>{state.journey.firstGarden=true;saveState();},
     request:campRequest(),onFirstGarden:()=>{state.journey.firstGarden=true;state.journey.onboardingDone=true;saveState();beginLesson(0);},
     // The camp shares the adventure map's season.
     season:window.ChartPaint?ChartPaint.seasonFor(new Date()):'summer',
@@ -4226,7 +4375,11 @@ function shopTap(id,type,price,locked){
   saveState(); updateChips(); renderCamp();
 }
 /* Routed here from the boss results screen with the new piece already in hand. */
-function goPlace(id){ visitCamp(); }
+function visitLanternTrail(){
+  if(!state.realms[9]?.conquered)return;
+  visitCamp();campV2Session?.openLanterns();
+}
+function goPlace(id){visitCamp();campV2Session?.openGrove();}
 
 /* =====================================================
    CREATE-A-QUIZ (parent tool)
@@ -4284,7 +4437,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape' && $('screen-camp').classList.contains('active')){ if(campPanel){ setCampPanel(campPanel); } else { showScreen('screen-map'); } return; }
   if($('card-modal').classList.contains('on')||$('profile-gate').classList.contains('on'))return;
   if(!quiz||!$('screen-quiz').classList.contains('active')) return;
-  if(e.key==='Enter'&&e.target.closest('button'))return;
+  if(e.key==='Enter'&&e.target.closest?.('button,summary'))return;
   if(e.key>='0'&&e.key<='9'){e.preventDefault();$('q-text').focus();pressKey(e.key);}
   else if(e.key==='Backspace'){e.preventDefault();pressKey('back');}
   else if(e.key==='Enter'){ if($('hint-card').style.display==='block') dismissHint(); else pressKey('enter'); }
@@ -4295,11 +4448,12 @@ document.addEventListener('keydown',e=>{
 (async function init(){
   await loadState();
   await requestPersistentStorage();
+  if(window.MapBackdrop)MapBackdrop.attach($('screen-map'),mapLoreData);
+  if(window.MapZoom)MapZoom.attach($('screen-map'),$('map-trail'),{onEnd:()=>{if(useChartMap()&&window.MapChart)MapChart.refresh();}});
+  window.addEventListener('orientationchange',()=>setTimeout(()=>{if(state&&$('screen-map').classList.contains('active'))centerExplorer();},250));
   if(!state){ showTitle(); return; }
   applyCalm();
   checkDaily();
-  if(window.MapBackdrop)MapBackdrop.attach($('screen-map'),mapLoreData);
-  if(window.MapZoom)MapZoom.attach($('screen-map'),$('map-trail'),{onEnd:()=>{if(useChartMap()&&window.MapChart)MapChart.refresh();}});
   renderMap();
   updateChips();
   showTitle();
@@ -4312,10 +4466,11 @@ function offerAppUpdate(worker){
   const banner=$('update-banner'); if(banner) banner.style.display='flex';
   if($('map-quest-toggle')) $('map-quest-toggle').classList.add('has-reward');
 }
-function applyAppUpdate(){
+async function applyAppUpdate(){
   if(!pendingWorker) return;
   if(quiz){toast('Finish or leave this round before updating');return;}
-  flushProfileSave();
+  await flushProfileSave();
+  if(memoryFallback.size||quiz){toast('Keep the page open until your progress is saved.');return;}
   reloadingForUpdate=true;
   pendingWorker.postMessage({type:'SKIP_WAITING'});
 }
