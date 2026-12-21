@@ -8,6 +8,44 @@ function rotor(n,capacity,turn=false){
       ${i<n?'<path fill="#ffca59" d="M-11 -42H10L12 -33H-10Z"/><path stroke="#fff1ad" d="M-8 -39H8"/>':'<rect x="-9" y="-41" width="18" height="8" rx="2" stroke-dasharray="2 2" fill="#77523355"/>'}</g>`)}
     <circle r="9" fill="#ffce68"/><circle r="4" fill="#7f4221"/></g>`;
 }
+// The two banks use the same horizon, but frame different working landscapes.
+function riverbank(site,house){
+  const pear=(x,y,k)=>`<g transform="translate(${x} ${y}) scale(${k})">
+    <ellipse rx="45" ry="9" fill="#375339" opacity=".5"/>
+    <path d="M0 0L-2 -51M0 -22l23 -23M0 -30l-23 -21" stroke="#633821" stroke-width="9"/>
+    ${repeat(9,i=>`<circle cx="${Math.sin(i*2.4)*29}" cy="${-66+Math.cos(i*2.4)*20}" r="22" fill="${['#405821','#5d7825','#8ba739'][i%3]}"/>`)}
+    ${repeat(12,i=>`<g transform="translate(${Math.sin(i*2.4)*36} ${-62+Math.cos(i*2.4)*28})">
+      <path d="M0 0q-1 -6 6 -6Q6 -1 0 0" fill="#243e26"/>
+      <path d="M-2 0q-1 4 -3 6c-4 10 14 10 10 0L2 0Z" fill="#ffcf42" stroke="#805122" stroke-width="1.5"/>
+    </g>`)}
+  </g>`;
+  if(site===3)return house(309,134,.86)+pear(411,145,.77)+pear(190,158,1.14)+
+    `<g stroke="#5f351e" stroke-width="4"><path d="M212 131h89l-7 29h-82Z" fill="#c58843"/>
+       <path d="M212 144h84M228 131v28M281 131v28" fill="none"/>
+       <circle cx="231" cy="163" r="11" fill="#ffe6aa"/><circle cx="276" cy="163" r="11" fill="#ffe6aa"/></g>`;
+  if(site===4)return house(173,143,.63)+
+    `<g stroke="#633a23" fill="none" stroke-linejoin="round">
+      <path d="M350 148L380 46L413 150M360 109L394 93L374 76L390 68M288 78L444 36" stroke-width="10"/>
+      <path d="M284 75L444 32M345 148L378 45" stroke-width="3" stroke="#dfa34f"/>
+      <path d="M295 76v47l-21 11m21 -11l21 11" stroke-width="3"/>
+      <rect x="269" y="132" width="53" height="21" rx="3" fill="#789594" stroke-width="3"/>
+      <g transform="translate(378 136) scale(.56)">${rotor(6,6)}</g>
+    </g>${repeat(10,i=>`<rect x="${151+(i%4)*36+Math.floor(i/4)*10}" y="${157-Math.floor(i/4)*17}" width="35" height="17" rx="3" fill="${i%2?'#72878a':'#99a8a6'}" stroke="#3e4f59" stroke-width="2"/>`)}`;
+  if(site===7)return `<path fill="#3c8790" d="M0 145H600V206H0Z"/>
+    <path d="M215 151L229 59H255L270 151" fill="#fff0c8" stroke="#513c30" stroke-width="4"/>
+    <path stroke="#be4927" stroke-width="15" d="M226 92h36m-41 32h45"/>
+    <path d="M221 65V41L242 26L263 41V65Z" fill="#264448"/><circle cx="242" cy="51" r="9" fill="#ffdf7d"/>
+    <path d="M189 158Q226 128 298 155Z" fill="#445653"/>
+    <path fill="#fff2ca" d="M383 59L334 139H383ZM389 69V139H426Z"/><path d="M326 146H435L417 164H345Z" fill="#814128"/>
+    <path d="M385 55V147" stroke="#53412c" stroke-width="4"/>`;
+  const n=site===6?9:3,span=300/n;
+  return (site===5?house(196,137,.8)+house(409,138,.87):'')+
+    `<g fill="#d1b58c" stroke="#69482e" stroke-width="2">
+      ${repeat(n,i=>`<path transform="translate(${150+i*span} 0)" d="M0 155V94H${span}V155H${span-4}V134a${(span-8)/2} 27 0 0 0 ${8-span} 0V155Z"/>`)}
+      <rect x="142" y="83" width="316" height="13" rx="3"/>
+      <path d="M143 82H457" stroke="#3f8786" stroke-width="5"/>
+    </g>`;
+}
 function scene(site,done){
   const night=site===-1, snowy=site<=0;
   const fir=(x,y,h,col)=>`<g transform="translate(${x} ${y}) scale(${h/100})"><path fill="${col}" d="M-3 0V-11L-29 -7L-13 -36L-24 -32L-10 -59L-17 -56L0 -100L17 -56L10 -59L24 -32L13 -36L29 -7L3 -11V0Z"/><path fill="#fcffc3" opacity=".2" d="M0 -100L17 -56L4 -65L24 -32L6 -43L29 -7L5 -15Z"/></g>`;
@@ -39,6 +77,7 @@ function scene(site,done){
     ${night?`<path d="M241 147L255 67H289L299 148Z" fill="#33434c"/><path d="M241 65H302V78H241Z" fill="#9b6140"/>
       <circle class="rv-glint" cx="271" cy="52" r="54" fill="url(#rv-fire)"/><path fill="#fff6a2" d="M260 66Q246 45 267 36L267 46L280 16Q303 49 282 66Z"/>
       <circle class="rv-glint" cx="438" cy="32" r="21" fill="url(#rv-fire)"/><circle cx="438" cy="32" r="4" fill="#fff9ca"/>`:
+    site>=3?riverbank(site,house):
     site===0?`<path d="M145 158L198 84L275 89L310 150L246 161Z" stroke="#6d4225" stroke-width="3" fill="#b44926"/>
       <path d="M145 158L198 84L246 161Z" fill="#ffd48b"/><path d="M173 159L198 98L215 159Z" fill="#592922"/>
       <path d="M210 87l47 72m-24 -70l46 65M246 88l46 64" stroke="#f4bd68" stroke-width="6"/>

@@ -7,7 +7,7 @@
 (function(root){
   'use strict';
   // What stays live: motion, night lights, and a landmark still being revealed.
-  const LIVE=['cl-flow','cl-walker','cl-banner','cl-pennant','cl-sails','cl-spin','cl-spin-r','cl-spin-slow','cl-puff','cl-raft','cl-boat','cl-bird','cl-fly','cl-gull','cl-flutter','cl-orb','cl-orbglow','cl-beam','cl-glint','cl-rune','cl-rise','cl-twinkle','cl-sparkle','cl-aurora','cl-bolt','cl-storm','cl-rain','cl-beams','cl-flame','cl-petal','cl-koi','cl-arcs','cl-burst','cl-fall','cl-spray','cl-fish','cl-splash','cl-geese','cl-glow','cl-win','cl-sky','cl-traveller','cl-wet','fresh'];
+  const LIVE=['cl-realm','cl-camp','cl-flow','cl-walker','cl-banner','cl-pennant','cl-sails','cl-spin','cl-spin-r','cl-spin-slow','cl-puff','cl-raft','cl-boat','cl-bird','cl-fly','cl-gull','cl-flutter','cl-orb','cl-orbglow','cl-beam','cl-glint','cl-rune','cl-rise','cl-twinkle','cl-sparkle','cl-aurora','cl-bolt','cl-storm','cl-rain','cl-beams','cl-flame','cl-petal','cl-koi','cl-arcs','cl-burst','cl-fall','cl-spray','cl-fish','cl-splash','cl-geese','cl-glow','cl-win','cl-sky','cl-traveller','cl-wet','fresh'];
   const liveSel=LIVE.map(c=>'.'+c).join(',');
 
   /* CSS for the rasterised copy: the chart's own rules, minus everything live, frozen still. */
@@ -78,7 +78,7 @@
   }
 
   // Bumped whenever the hand changes, so sheets baked by an older hand are redrawn.
-  const VERSION=1;
+  const VERSION=2;
   const api={VERSION,LIVE,LIVE_CSS,rasterCSS,svgFor,rasterize,hand,bake};
   root.ChartBake=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

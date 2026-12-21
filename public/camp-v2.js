@@ -510,7 +510,7 @@
         body=(s.millEarned?`<p>${s.millStyle?'Two working wheels · 8 wood per order':'Your Splitwheel blueprint! Build a second wheel for free. Earn 8 wood per order instead of 5.'}</p>
           <div class="cv2-wheel">${wheel('cedar','Sunset cedar')}${wheel('tide','River blue')}</div>`:'<p>The wheel saws logs into planks, shared out fairly.</p>')+
           `<div class="cv2-object-list"><button data-job="mill" ${(s.mills??1)>0?'':'disabled'}>Share out the logs<small>${(s.mills??1)>0?'Millie gives '+(s.millStyle?8:5)+' wood':'Return after a learning adventure'}</small></button>
-          ${options.onRiver?'<button data-action="river-quest">The Divided Kingdom ↑</button>':''}</div>`;
+          ${options.onRiver?`<button data-action="river-quest">The Divided Kingdom ↑<small>${options.riverBank==='pear'?'Flag at Pearmain Bank':options.riverBank==='slate'?'Flag at Slate Bank':s.millStyle?'Try another shipment':'Follow the river'}</small></button>`:''}</div>`;
       }
       else if(id==='library')body=libraryMarkup();
       else if(id==='inn')body=`<h3>The notice board</h3>${requestMarkup()||'<p>No guardian requests yet. Restore a realm and its guardian will write to you here.</p>'}<ul class="cv2-notices">${options.visitorName?`<li>${esc(options.visitorName)} is visiting the Story Stones today.</li>`:''}<li>Mara has ${s.orders??2} order${(s.orders??2)===1?'':'s'} to pack.</li><li>Bram ${(s.bakes??1)>0?'has a baking order':'has finished baking'}; Millie ${(s.mills??1)>0?'has logs to share':'is resting'}.</li></ul>`;
@@ -570,15 +570,18 @@ const targets=catalog[o.type].layer==='surface'?[{x:o.x,y:o.y}]:entrances(o);con
     }
     let beaconView=false,groveView=false,millView=false;
     function openMill(){
-      if(disposed||s.challenge||recovery)return;
+      if(disposed||recovery)return;
       millView=true;
+      if(s.challenge){tell('Finish or leave this activity to visit Millie.');return;}
       if(!scene)return;
       camera=reframeCamera(camera,{zoom:1.8,angle:-1.98});
       mode='explore';panel='place-info';selectedGuardian='mill';selected=preview=null;
       walking=[];trip=[];onArrive=null;seated=null;
       const loc=content.locations.find(l=>l.id==='mill');
       explorer={x:loc.x,y:loc.y};pet={x:loc.x+.45,y:loc.y+.45};
-      scene.focus(19.6,13.55,camera,true);
+      scene.focus(19.6,14.25,camera,true);
+      if(height<550&&width>=600){camera.x-=width*.23;camera.y+=height*.12;}
+      else if(height<760)camera.y-=Math.min(38,height*.05);
       persistView();dirty=true;ui();tell('Welcome to Willow Watermill.');
     }
     function openBeacon(){
@@ -594,7 +597,7 @@ const targets=catalog[o.type].layer==='surface'?[{x:o.x,y:o.y}]:entrances(o);con
     }
     function dispatch(e){const b=e.target.closest('button');if(!b||b.disabled)return;
       beaconView=false;groveView=false;
-      millView=false;
+      if(b.dataset.action!=='answer-review'&&b.dataset.action!=='leave-review')millView=false;
       if(b.dataset.action==='river-quest'){options.onRiver?.();return;}
       if(b.dataset.action==='mill-view'){openMill();return;}
       if(b.dataset.wheel&&selectedGuardian==='mill'&&panel==='place-info'){
@@ -640,8 +643,8 @@ const targets=catalog[o.type].layer==='surface'?[{x:o.x,y:o.y}]:entrances(o);con
       if(a==='order-row'){if(act({kind:'order-row'})){panel='order';if(s.order&&orderRows(s)>=s.order.rows){panel=null;checkPatterns();}}ui();return;}
       if(a==='order-count'){skippedPatterns.clear();panel=null;checkPatterns();ui();return;}
       if(a==='first-next'){persistView();options.onFirstGarden?.();return;}
-      if(a==='answer-review'){const answer=host.querySelector('#camp-review-answer')?.value;act({kind:'answer-activity',answer});host.querySelector('#camp-review-answer')?.focus();return;}
-      if(a==='leave-review'){act({kind:'cancel-activity'});return;}
+      if(a==='answer-review'){const answer=host.querySelector('#camp-review-answer')?.value;act({kind:'answer-activity',answer});if(millView&&!s.challenge)openMill();host.querySelector('#camp-review-answer')?.focus();return;}
+      if(a==='leave-review'){act({kind:'cancel-activity'});if(millView)openMill();return;}
       if(a==='finish-build'){finishAndMoveIn();return;}
       if(a==='paint'&&o){act({kind:'paint',id:o.id});return;}
       if(b.dataset.paint!==undefined&&o){const id=o.id;act({kind:'paint',id,color:Number(b.dataset.paint)});selected=id;ui();return;}
@@ -735,7 +738,7 @@ const targets=catalog[o.type].layer==='surface'?[{x:o.x,y:o.y}]:entrances(o);con
     loadTimer=setTimeout(()=>fail('loading-timeout','No world loaded within 15 seconds. Try again or reload while online.'),15000);
     (options.loadScene?options.loadScene():import('./camp-v2-scene.js')).then(module=>{
       if(disposed||recovery)return;
-      scene=module.createScene(canvas,{today,patterns,friends:options.friends||[],season:options.season||'summer',catalog,footprint,sources,world,avatar,guardians,placementReason,ownerName:options.ownerName||'',visitor:options.visitor??null,goldRealms:options.goldRealms||[],lowPower:s.quality==='low',
+      scene=module.createScene(canvas,{today,patterns,riverBank:options.riverBank,friends:options.friends||[],season:options.season||'summer',catalog,footprint,sources,world,avatar,guardians,placementReason,ownerName:options.ownerName||'',visitor:options.visitor??null,goldRealms:options.goldRealms||[],lowPower:s.quality==='low',
         onContextRestored:()=>{if(disposed||!scene||!paused)return;paused=false;recovery=null;raf=requestAnimationFrame(frame);host.classList.remove('cv2-no-webgl');canvas.setAttribute('aria-label','3D woodland camp. Tap to walk, drag to pan. Backpack offers accessible object controls.');dirty=true;recoveryBanner();ui();tell('Your woodland is ready again.');},
         onContextLost:()=>fail('context-lost','The browser released its WebGL graphics context. This can happen after backgrounding or under memory pressure.')});
       if(recovery){scene?.dispose();scene=null;return;}

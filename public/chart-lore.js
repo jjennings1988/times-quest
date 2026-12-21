@@ -22,7 +22,7 @@
     return out;});
 
   const milestone=([x,y],inked,n)=>inked
-    ?`<ellipse cx="${f1(x+1)}" cy="${f1(y+.3)}" rx="2" ry=".6" fill="rgba(58,46,26,.25)"/><path d="M${f1(x-1.4)} ${y} v-2.4 a1.4 1.4 0 0 1 2.8 0 v2.4z" fill="#d6cbb0" stroke="${INK}" stroke-width=".4"/><path d="M${f1(x+.5)} ${y} v-3.4 a1.4 1.4 0 0 1 .9 1 v2.4z" fill="rgba(60,40,20,.25)"/><circle cx="${x}" cy="${f1(y-2.4)}" r=".45" fill="#d4a017"/>`
+    ?`<ellipse cx="${f1(x+1)}" cy="${f1(y+.3)}" rx="2" ry=".6" fill="rgba(58,46,26,.25)"/><path d="M${f1(x-1.4)} ${y} v-2.4 a1.4 1.4 0 0 1 2.8 0 v2.4z" fill="#d6cbb0" stroke="${INK}" stroke-width=".4"/><path d="M${f1(x+.5)} ${y} v-3.4 a1.4 1.4 0 0 1 .9 1 v2.4z" fill="rgba(60,40,20,.25)"/><circle cx="${x}" cy="${f1(y-2.4)}" r="1.15" fill="#ffe482" stroke="#775426" stroke-width=".4"/>`
     :`<path d="M${f1(x-1.4)} ${y} v-2.4 a1.4 1.4 0 0 1 2.8 0 v2.4z" fill="none" stroke="rgba(90,86,80,.6)" stroke-width=".35" stroke-dasharray=".8 .6"/>`;
   const goldStar=(x,y,r=6)=>{let d='';for(let k=0;k<16;k++){const a=k/16*TAU-Math.PI/2,rr=k%2?r*.38:(k%4?r*.72:r);d+=(k?'L':'M')+f1(x+Math.cos(a)*rr)+' '+f1(y+Math.sin(a)*rr);}
     return`<g class="cl-gilt"><path d="${d}Z" fill="url(#clGold)" stroke="#7a5518" stroke-width=".45"/><path d="M${x} ${f1(y-r)} V${f1(y+r)} M${f1(x-r)} ${y} H${f1(x+r)}" stroke="rgba(122,85,24,.5)" stroke-width=".3"/><circle cx="${x}" cy="${y}" r="${f1(r*.18)}" fill="#fff3c8" stroke="#7a5518" stroke-width=".3"/></g>`;};
@@ -46,6 +46,27 @@
       s+=[[-70,-70,'#f2c24e'],[70,-86,'#e7708a'],[-20,-110,'#7fb8ff'],[40,-120,'#f2c24e'],[-80,-120,'#b894e0']].map(([dx,dy,c],i)=>`<g class="cl-burst" style="animation-delay:${i*1.1}s" transform="translate(${f1(n.x+dx)} ${f1(n.y+dy)})">${[...Array(12)].map((_,k)=>{const a=k/12*TAU;return`<path d="M${f1(Math.cos(a)*3)} ${f1(Math.sin(a)*3)} L${f1(Math.cos(a)*11)} ${f1(Math.sin(a)*11)}" stroke="${c}" stroke-width="1" stroke-linecap="round"/>`;}).join('')}</g>`).join('');}
     return s;}
 
+  function observatory(all,done){
+    const n=CW.NODES[13];
+    const arcades=Array.from({length:12},(_,i)=>`<path d="M${-35+i*6} -6v-9a2 2 0 0 1 4 0v9z" fill="${done?'#ffcf60':'#443f40'}"/>`).join('');
+    const roof=all?'#21635e':'#878273';
+    return `<g class="atlas-observatory" transform="translate(${n.x} ${n.y-22})" stroke="#3e2d20" stroke-width=".9" stroke-linejoin="round" opacity="${all?1:.73}">
+      <path d="M-63 13L-48 -2H47L65 14L20 7L6 18L-17 6Z" fill="#5c595a"/>
+      <path d="M-53 2H53L39 -5H-40Z" fill="#d0b694"/>
+      <path d="M-39 -4V-21H39V-4Z" fill="#d6b27e"/>${arcades}
+      <path d="M-44 -19L-34 -27H34L44 -19ZM-50 0H50V3H-50Z" fill="${roof}"/>
+      <path d="M-19 -21V-35H19V-21Z" fill="#e6c489"/>
+      <path d="M-23 -35C-22 -60 -7 -54 0 -68C7 -54 22 -60 23 -35Z" fill="${roof}"/>
+      <path d="M-11 -35Q-10 -54 0 -65Q10 -54 11 -35M0 -35V-66M-23 -35H23M-45 -19H45" fill="none" stroke="#ffdc8e" stroke-width="1.8"/>
+      <path d="M-21 -24H21V-21H-21Z" fill="#80532f"/>
+      <circle cy="-33" r="9" fill="#173d43" stroke="#ffcc61" stroke-width="2"/>
+      <path d="M0 -41L2 -35L8 -33L2 -31L0 -25L-2 -31L-8 -33L-2 -35Z" fill="#ffe08a"/>
+      <path d="M0 -67V-78M20 -51L44 -65" stroke-width="3"/>
+      <path d="M26 -53L42 -63" stroke="#ffc558" stroke-width="5"/><circle cx="44" cy="-65" r="3" fill="#8be1db"/>
+      ${all?'<circle cy="-78" r="5" fill="#ffde67"/><circle cy="-78" r="17" fill="url(#clLamp)" stroke="none"/>':''}
+    </g>`;
+  }
+
   function markup(lore){
     if(!lore||!lore.realms)return'';
     let s=`<defs><radialGradient id="clParch"><stop offset="0" stop-color="#eee5ce"/><stop offset=".62" stop-color="#eee5ce" stop-opacity=".97"/><stop offset="1" stop-color="#eee5ce" stop-opacity="0"/></radialGradient><linearGradient id="clGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0b8"/><stop offset=".45" stop-color="#e3b33a"/><stop offset=".7" stop-color="#fbe7a0"/><stop offset="1" stop-color="#b8860b"/></linearGradient></defs>`;
@@ -61,7 +82,7 @@
     s+=`<g class="cl-milestones">${ms}</g>`;
     // Three stars: a gold-leaf compass star beside the landmark.
     s+=CW.ORDER.map((f,i)=>{const q=byFamily[f];if(!q||q.stars<3)return'';const site=CW.SITES[f]||{x:CW.NODES[i].x-70,y:CW.NODES[i].y-20,r:40};return goldStar(f1(site.x+site.r*.75),f1(site.y-site.r*.85),7);}).join('');
-    s+=summit(!!lore.allRestored,!!lore.summitDone)+cartouche(!!lore.summitDone,lore.explorer);
+    s+=summit(!!lore.allRestored,!!lore.summitDone)+observatory(!!lore.allRestored,!!lore.summitDone)+cartouche(!!lore.summitDone,lore.explorer);
     return s;
   }
   const api={markup,MILESTONES,CART,esc};

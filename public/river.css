@@ -9,8 +9,8 @@
 #screen-river small{display:block;font:900 11px/1.35 var(--body);letter-spacing:.16em;text-transform:uppercase;color:#96572c}
 .rv-bar h1 small{color:#ffd57e!important;font-size:10px!important;letter-spacing:.23em!important;margin-bottom:4px}
 .rv-content{min-height:0;flex:1;display:grid;grid-template-columns:minmax(0,1fr) clamp(365px,34vw,520px);background:#eee1c4}
-.rv-atlas{min-height:0;position:relative;overflow:hidden}
-.rv-view{position:absolute;inset:0;overscroll-behavior:contain;overflow:auto;scrollbar-width:thin;background:repeating-linear-gradient(90deg,#78532d07 0px,transparent 3px,transparent 21px),#dfcdab}
+.rv-atlas{min-height:0;position:relative;overflow:hidden;display:flex;flex-direction:column}
+.rv-view{flex:1;min-height:0;overscroll-behavior:contain;overflow:auto;scrollbar-width:thin;background:repeating-linear-gradient(90deg,#78532d07 0px,transparent 3px,transparent 21px),#dfcdab}
 .rv-paper{position:relative;width:max(100%,590px);aspect-ratio:864/2005;isolation:isolate}
 .rv-paper.rv-zoom{width:max(158%,900px)}
 .rv-land,.rv-land img,.rv-land canvas,.rv-life{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
@@ -25,10 +25,14 @@
 .rv-pin span{background:#faeccb;border:1.4px solid #785835;outline:1px solid #f5e2ad;border-radius:3px 10px 10px 3px;padding:6px 9px 6px 13px;color:#482915}
 .rv-pin i{display:grid;place-items:center;font:700 15px Georgia;border-radius:50%;background:#796846;outline:1.5px solid #553c23;border:2px dotted #f9da90;color:#fff1cd;width:33px;height:33px;margin-right:-7px;z-index:2}
 .rv-pin.done i{background:#235248;border-style:solid}
+.rv-pin.rv-marked span{box-shadow:0 0 0 3px #e7ac42}
+.rv-pin.rv-marked i{background:#873e28;border-style:solid}
 .rv-pin[aria-pressed=true] span,.rv-pin:hover span{background:#183f38;color:#fff9d9;border-color:#49371d}
 .rv-pin[aria-pressed=true] i{background:#fdce69;color:#332015;box-shadow:0 0 0 5px #fff1b672,0 0 18px #ffdf66;border-style:solid}
-.rv-tools{display:flex;gap:4px;position:absolute;bottom:10px;left:12px;filter:drop-shadow(0 3px 4px #38200044)}
-#screen-river .rv-tools button{background:#173d34ee;font-size:13px}
+.rv-tools{display:flex;justify-content:center;background:#163d35;border-top:1px solid #eac289;flex:none}
+#screen-river .rv-tools button{background:transparent;border:0;border-radius:0;flex:1;max-width:170px;font-size:14px}
+#screen-river .rv-tools button+button{border-left:1px solid #eac28955}
+#screen-river .rv-tools button:focus-visible{outline-offset:-3px}
 .rv-loading{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:#fff2cc;color:#543519;padding:8px 13px;border-radius:10px;text-align:center;box-shadow:0 2px 8px #55330022}
 .rv-panel{background:radial-gradient(ellipse at top,#fffaf0,#f7ebc9);color:#173e36;min-height:0;overflow:auto;box-shadow:-5px 0 18px #41230033;position:relative;overscroll-behavior:contain;border-left:2px solid #916a37}
 .rv-scene{width:100%;display:block;max-height:240px;border-bottom:3px solid #c48b40;background:#214440}
@@ -65,7 +69,10 @@
 .rv-solving .rv-sheet h2{font-size:26px}
 .river-pass{position:absolute;z-index:6;left:50%;top:0;transform:translate(-50%,-105%);min-width:210px;box-shadow:0 3px 0 #49341a,0 0 16px #ffdf89;border:2px solid #ffe399}
 .river-pass small{display:block;color:#ffdc77;font-size:10px;white-space:nowrap;letter-spacing:.08em;margin-bottom:3px}
-.map-world:not(.charted):has(.river-pass){margin-top:66px}
+/* The classic map has no top parchment. Leave space for the floating toolbar
+   and the pass above the existing summit, even on the smallest map. */
+.map-world:not(.charted):has(.river-pass){margin-top:148px}
+.river-pass{scroll-margin-top:calc(130px + var(--safe-top))}
 @media(max-width:800px) and (orientation:portrait){
   .rv-content{grid-template-columns:100%;grid-template-rows:minmax(0,1fr) auto}
   .rv-panel{max-height:56dvh;border:0;border-top:2px solid #8e6937}
@@ -83,7 +90,6 @@
   #screen-river .rv-bar button{padding:6px 9px;font-size:13px}
   #screen-river .rv-back span{display:none}
   #screen-river .rv-back{width:44px;font-size:24px}
-  .rv-tools{bottom:6px;left:6px}
   #screen-river .rv-tools button{padding:6px 10px}
 }
 @media(max-height:620px){
@@ -94,4 +100,13 @@
   .rv-bar h1 small{display:none!important}
 }
 @media(orientation:landscape) and (max-width:800px){.rv-content{grid-template-columns:42% 58%}}
+@media(orientation:portrait) and (max-height:740px){
+  .rv-panel{max-height:62dvh}
+  .rv-sheet{padding:10px 14px;gap:7px}
+  .rv-sheet p{font-size:15px;line-height:1.26}
+  .rv-scene{height:76px}
+  .rv-panel:has([data-rv=pear]) .rv-scene{display:none}
+  .rv-sheet h2{font-size:23px}
+  #screen-river .rv-panel .rv-main{padding:11px}
+}
 body.calm #screen-river *{animation:none!important;transition:none!important}

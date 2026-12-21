@@ -139,7 +139,7 @@ check('paint version is a positive integer',Number.isInteger(CP.VERSION)&&CP.VER
 const sw=fs.readFileSync(path.join(__dirname,'..','public','sw.js'),'utf8'),core=sw.match(/const CORE = \[([\s\S]*?)\];/)[1];
 check('every chart file is cached for offline play',['chart-world.js','chart-paint.js','chart-landmarks.js','chart-worker.js','map-chart.js','map-chart.css'].every(f=>core.includes(`./${f}`)));
 check('app updates keep the painted chart cache',/k !== 'tq-chart'/.test(sw));
-check('the hand-drawn map starts switched off, behind a Parents switch',/chartMap:\s*false/.test(html)&&html.includes("toggleSetting('chartMap')"));
+check('new profiles get the Living Atlas with a Parents switch and painted fallback',/chartMap:\s*true/.test(html)&&html.includes("toggleSetting('chartMap')")&&html.includes('MapChart.supported()'));
 // 0.39: a complete hand-crafted map.
 const CB=require('../public/chart-bake');
 check('the sheet reaches above the land, and the page makes room for exactly that margin',CW.TOP>=300&&CP.sheet(2).h===Math.round((CW.H+CW.TOP)*2)&&mcss.split(`margin-top:calc(var(--mw) * ${CW.TOP} / ${CW.W})`).length===3&&/--mw/.test(fs.readFileSync(path.join(__dirname,'..','public','map-zoom.js'),'utf8')));

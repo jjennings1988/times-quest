@@ -76,6 +76,134 @@
       o+=P(`M${f1(tx)} ${f1(ty)} Q${f1(tx+Math.cos(a)*l*.6)} ${f1(ty+Math.sin(a)*l*.6-2*s)} ${f1(ex)} ${f1(ey)} Q${f1(tx+Math.cos(a)*l*.45)} ${f1(ty+Math.sin(a)*l*.45+.8*s)} ${f1(tx)} ${f1(ty)}`,k%2?'#5f9a4f':'#4f8a45','#2a4a26',.3)+P(`M${f1(tx)} ${f1(ty)} Q${f1(tx+Math.cos(a)*l*.55)} ${f1(ty+Math.sin(a)*l*.55-1.2*s)} ${f1(ex)} ${f1(ey)}`,'none','rgba(30,50,26,.6)',.2);}
     return o+CI(tx-.6,ty+.8,.8*s,'#5b3f28','none',0)+CI(tx+.7,ty+1,.8*s,'#6b4527','none',0);};
 
+  // Signature silhouettes. Draw the scenery *behind* the existing interactive
+  // restorations. Local randomness keeps one realm's progress from changing another.
+  const drawAt=(x,y,html,k=1)=>`<g transform="translate(${x} ${y}) scale(${k})">${html}</g>`;
+  const repeat=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('');
+  function district(f,st){
+    const R=CW.rng(400+f),built=st>=3,festival=st===4;
+    const lookout=(x,y,h,roof,wall='#e5c99b')=>drawAt(x,y,
+      P(`M-4 0V-${h}H4V0Z`,wall)+RC(1,-h,3,h,'#65464155','none')+
+      P(`M-6 -${h}l6 -10 6 10Z`,roof,INK,.7)+P(`M-5 -${h}h10m-9 2h8`,'none',INK,.8)+
+      RC(-2,-h+4,2,4,'#453323')+(festival?flag(0,-h-10,'#b94730',5):''));
+    const dome=(x,y,r,col)=>drawAt(x,y,
+      P(`M${-r} 0Q${-r} ${-r*.8} 0 ${-r*1.35}Q${r} ${-r*.8} ${r} 0Z`,col,INK,.7)+
+      P(`M0 ${-r*1.35}Q-5 -6 -5 0M0 ${-r*1.35}Q5 -6 5 0`,'none','#ffe49c',.85)+
+      RC(-r-1,-1,r*2+2,2,'#f0bb59')+CI(0,-r*1.35,1.55,'#ffda62'));
+    let s='';
+    if(f===0){
+      s+=wash(-3,10,52,31,'#358884',R,.84)+wash(0,8,42,23,'#50afb1',R,.85);
+      s+=repeat(8,i=>ripple(-38+R()*64,2+R()*19,3+R()*5));
+      for(const a of [-1,1]){
+        const x=a*22;
+        s+=P(`M${x-5} 8q8 -14 1 -27h6q-2 19 5 27l-6 -4 -2 5 -2 -5Z`,'#846640')+
+          canopy(x,-22,13,'#508757',R)+canopy(x-6,-14,9,'#8faa43',R);
+        for(let i=-10;i<10;i+=2)s+=P(`M${x+i} -17 q-3 6 -1 ${10+R()*11}`,'none','#456735',.9);
+      }
+      s+=shadow(1,9,21,4)+RC(-16,5,32,4,'#876340')+P('M-13 5V-8M13 5V-8M-17 5H17','none','#623821',2);
+      if(st===0)return s+P('M-16 -7L6 -13M9 -5L16 -11','none','#906d47',2);
+      s+=P('M-13 -8V-22M13 -8V-22M-16 -20H16M-13 -6L13 -19','none','#775637',1.6);
+      if(built){
+        s+=P('M-13 4V-20H13V4H7V-10Q0 -20 -7 -10V4Z','#ac4432',INK,.85)+
+          P('M-20 -18Q-6 -22 0 -34Q6 -22 20 -18L15 -15H-15Z','#194f51',INK,1)+
+          P('M-21 -19Q0 -14 21 -19M0 -32V-40','none','#f4bf56',1.5)+CI(0,-40,2.3,'#ffdf7e')+
+          CI(0,-5,10,'url(#clLamp)','none')+CI(0,-5,5,'#ffdb61','#974520',1.6)+CI(0,-5,2,'#fffce1','none');
+        light(0,-6,28);
+        if(festival)s+=repeat(6,i=>lantern(-17+i*6.8,-16+Math.sin(i*.65)*4,'#ff9d44'));
+      }
+    }
+    if(f===1){
+      s+=P('M-10 -11Q-3 -21 -12 -38L-2 -31L2 -50L6 -30L21 -40Q6 -22 12 -11L2 -15Z','#865634',INK,1.2);
+      for(const [x,y,r] of [[-14,-43,16],[11,-50,20],[23,-39,13],[-1,-57,17],[-5,-37,11]])
+        s+=canopy(x,y,r,built?'#76a044':'#9a9d6f',R);
+      if(built)s+=cottage(-4,-25,15,9,'#c7552c',R)+P('M-17 -25H10M-9 -25V-10M-5 -25V-10M-9 -22h4m-4 4h4m-4 4h4','none','#583a24',1);
+      if(festival)s+=bunting(-24,-32,29,-34,16,['#b13524','#ffb82c','#ecfabe']);
+    }
+    if(f===10&&built){
+      s+=P('M-42 -8V-31H42V-8Z','#d7b679');
+      for(let i=0;i<7;i++)s+=lookout(-39+i*13,-17,17+(i%3)*5,i%2?'#a33d24':'#265463');
+    }
+    if(f===5){
+      s+=wash(-4,-18,17,32,'#898960',R,.6);
+      if(built){
+        for(let i=0;i<4;i++)s+=cottage(-15+8*i,-24+Math.sin(i)*6,10,9,i%2?'#b54224':'#225060',R);
+        for(const y of [-24,-12,12,24])s+=P(`M1 ${y}h18v3H1Z`,'#ab7346')+P(`M1 ${y}h18`,'none','#ffdd94',.8);
+        s+=P('M0 -27V27M5 -27V27','none','#663922',1.4)+P('M2.5 -26V26','none','#d2a55c',4);
+        if(festival)s+=drawAt(87,10,`<g class="cl-moor">`+ripple(0,4,17)+
+          P('M-19 -4Q0 0 18 -6L11 2H-12Z','#853c25',INK,1)+P('M-19 -3Q1 2 17 -5','none','#ffca52',1.2)+
+          P('M-6 -4V-34M6 -4V-27','none','#462f23',1.5)+P('M-14 -29H2Q-5 -20 1 -12H-15Q-21 -20 -14 -29Z','#fff1ca')+
+          P('M-13 -27H0L-2 -23H-16ZM-17 -19H-3L-2 -15H-16Z','#b73926','none')+
+          P('M5 -26L17 -10H5Z','#eee3c9')+flag(-6,-31,'#ce4123',5)+'</g>');
+      }
+    }
+    if(f===11){
+      s+=apron([[-42,0],[-16,-2],[0,4],[22,-3],[42,0]],24,R,'#75817c');
+      if(built)s+=P('M-39 1L-32 -27L-28 -8L-18 -8L-11 1M12 1L19 -8H28L33 -27L40 2','#9f927a');
+      if(festival)s+=bunting(-24,-73,24,-73,21,['#be3a22','#ffbe33','#f9e8b8']);
+    }
+    if(f===3){
+      s+=P('M-50 -20L-18 -29L8 -24L32 -30L54 -18L42 20L8 26L-46 17Z','#486958');
+      for(const x of [-27,15]){
+        s+=P(`M${x} -23l9 -1 4 40 -16 3Z`,'#64c6cc','#215766',.6)+EL(x+3,18,12,4,'#b3e7d3','#327871');
+        s+=P(`M${x+2} -21l-1 37m4 -39l2 36`,'none','#edffff',1.8,' class="cl-flow"');
+      }
+      if(festival)s+=repeat(5,i=>EL(-22+i*10,18+R()*3,3.5,1.2,'#eef9dc'));
+    }
+    if(f===4){
+      s+=apron([[-43,13],[-11,19],[36,14],[43,10]],14,R,'#7a8766');
+      for(let i=2;i>=0;i--){
+        const w=34+i*4,y=15+i*4;
+        s+=P(`M${-w} ${y}h${2*w}v5H${-w}Z`,i%2?'#82745e':'#b69e7c')+P(`M${-w} ${y}h${2*w}`,'none','#fff1bd',1);
+      }
+      s+=P('M-43 15L-27 -33H28L43 15Z','#8e866a','#533d29',1.3)+P('M-16 31L-8 14H8L16 31Z','#f7d694')+repeat(5,i=>P(`M${-10-i} ${17+i*3}h${20+i*2}`,'none','#926044',.7));
+      if(built){
+        s+=P('M-28 -26V-43H28V-26Z','#917655')+RC(-30,-44,60,4,'#eed2a6');
+        for(const sign of [-1,1])s+=lookout(sign*28,-26,26,'#286568')+lookout(sign*38,15,18,'#286568');
+        s+=P('M-10 -26V-49H10V-26Z','#ded1ab')+P('M-14 -48L0 -57L14 -48Z','#254d52')+
+          P('M-5 -27V-36A5 5 0 0 1 5 -36V-27Z','#294841')+CI(0,-46,2.3,'#ffcf4c');
+        if(festival)s+=flag(0,-55,'#b5341d',11)+CI(0,-34,12,'url(#clLamp)','none');
+      }
+    }
+    if(f===9){
+      for(const sign of [-1,1]){
+        for(let i=0;i<7;i++){
+          const x=sign*(25+i*3),h=22+R()*40;
+          s+=P(`M${x} 2l${sign*4} -${h}`,'none','#516837',1.35);
+          for(let k=0;k<4;k++)s+=P(`M${x+sign*3} ${k*6-h}q${sign*6} -6 ${sign*11} -4q-6 6 ${-sign*11} 4`,'#53804a','#28482e',.4);
+        }
+        if(built)s+=cottage(sign*32,0,13,9,'#99422a',R);
+      }
+    }
+    if(f===6&&built){
+      for(const x of [-25,-14,25]){
+        const y=-38-Math.abs(x)/2;
+        s+=RC(x-4,y,8,-y,'#a54b2d')+RC(x-5,y-1,10,3,'#66422b')+smoke(x,y-2);
+        s+=repeat(3,i=>RC(x-4,y+6+i*10,8,2,'#edcf89'));
+      }
+      s+=P('M-36 0V-25L-25 -34L-13 -25L0 -34L12 -25V0Z','#9b5838')+repeat(5,i=>windowS(-33+i*8,-23,5,8,null,true));
+      if(festival)s+=P('M-28 -51Q3 -65 29 -52','none','#f9c456',1.3);
+    }
+    if(f===12){
+      const h=built?25:7;
+      s+=RC(-32,-23-h,64,h,'#d99045');
+      s+=repeat(12,i=>RC(-31+i*5.4,-23-h,2.7,h,'#ffe4a8'));
+      if(built)s+=RC(-35,-50,70,4,'#b56a32')+dome(0,-50,14,'#188683')+lookout(-31,-23,32,'#216e71')+lookout(31,-23,32,'#216e71');
+      if(festival)s+=dome(-17,-50,6,'#ffa537')+dome(17,-50,6,'#ffa537');
+    }
+    if(f===8){
+      for(let i=0;i<8;i++){
+        const x=(i<4?-1:1)*(14+(i%4)*7),h=(built?24:13)+(i%4)*8;
+        s+=P(`M${x-6} 9l2 -${h} 5 -10 5 13 -2 ${h-3}Z`,festival?'#70e6ed':'#85b9d0','#295378',.75)+P(`M${x+1} ${-h}l-1 ${h} -4 -${h-4}Z`,'#faffff','none');
+      }
+      if(festival)s+=CI(0,1,21,'url(#clIce)','none');
+    }
+    if(f===7&&built){
+      s+=P('M-38 1V-19L-10 -37L40 -17V7Z','#686f78');
+      s+=repeat(7,i=>lookout((i-3)*12,-13,22+(3-Math.abs(i-3))*7,'#354e65','#d4c9b4'));
+    }
+    return '<g class="atlas-district">'+s+'</g>';
+  }
+
   /* ---------- the landmarks ---------- */
   const LANDMARK={
     // Zero Marsh: the lantern causeway, plank by plank across the fen.
@@ -457,9 +585,9 @@
 
   function markup(stages,fresh={}){
     api.glows=[];UID=0;
-    const R=CW.rng(91);
+    // A village keeps the same masonry when another realm changes stage.
     return `<defs><radialGradient id="clOrb"><stop offset="0" stop-color="#e4f6ff" stop-opacity=".95"/><stop offset="1" stop-color="#7fd3ff" stop-opacity="0"/></radialGradient><radialGradient id="clIce"><stop offset="0" stop-color="#e6f7ff"/><stop offset=".7" stop-color="#8fd0f0"/><stop offset="1" stop-color="#2a3e4a"/></radialGradient><linearGradient id="crCyl" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#281a0a" stop-opacity=".38"/></linearGradient><radialGradient id="crPool"><stop offset="0" stop-color="#bfe2e0"/><stop offset=".7" stop-color="#7fb8bc"/><stop offset="1" stop-color="#5f9aa0"/></radialGradient></defs>`+
-      Object.entries(SITES).map(([f,site])=>{const st=stages[f]|0;COLLECT=st>=3?[]:null;const html=LANDMARK[f](st,R),k=1.2;
+      Object.entries(SITES).map(([f,site])=>{const R=CW.rng(91+Number(f)),st=stages[f]|0;COLLECT=st>=3?[]:null;const html=district(+f,st)+LANDMARK[f](st,R),k=({0:1.62,1:1.43,3:1.36,4:1.48,5:1.35,6:1.55,7:1.36,8:1.53,9:1.31,10:1.48,11:1.42,12:1.27})[f];
         if(COLLECT)api.glows.push(...COLLECT.map(([t,x,y,a,b])=>t==='c'?['c',site.x+x*k,site.y+y*k,a*k]:['r',site.x+x*k,site.y+y*k,a*k,b*k]));COLLECT=null;
         return`<g class="cl-realm cl-r${f} s${st}${fresh[f]?' fresh':''}" transform="translate(${site.x} ${site.y}) scale(${k})">${html}</g>`;}).join('');
   }

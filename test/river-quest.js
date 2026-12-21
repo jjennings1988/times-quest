@@ -53,6 +53,33 @@ for(let round=0;round<5;round++){
 assert.deepEqual(s.rounds,[5,5,5]);
 assert.equal(reload({...s,bank:'slate'}).bank,'slate');
 assert.equal(reload({...s,bank:'other'}).bank,null);
+// Switching between sites and coming back tomorrow preserves each arrangement.
+const detour=reload({...s,bank:'pear'});
+Q.begin(detour,1);Q.move(detour,'pack');
+const logs=detour.work.piles.slice();
+Q.begin(detour,0);Q.move(detour,'deal');
+const bread=detour.work.piles.slice();
+Q.begin(detour,2);Q.move(detour,'deal');
+const loaded=reload(detour);
+assert.equal(loaded.bank,'pear');
+Q.begin(loaded,1);
+assert.deepEqual(loaded.work.piles,logs);
+Q.begin(loaded,0);
+assert.deepEqual(loaded.work.piles,bread);
+assert.deepEqual(loaded.paused[2].piles,detour.work.piles);
+assert.deepEqual(reload({...s,paused:{0:{step:2,piles:[]},5:detour.work}}).paused,{});
+// An incomplete bundle is a grouping problem, never an uneven sharing problem.
+for(let r=0;r<4;r++){
+  const trip=Q.normalize({v:1,solved:4,rounds:[r,r,r]});
+  Q.begin(trip,2);
+  for(let i=0;i<8;i++)Q.move(trip,0);
+  while(Math.max(...trip.work.piles)-Math.min(...trip.work.piles)>1)Q.move(trip,'balance');
+  const p=Q.task(trip);
+  while(Q.sum(trip.work.piles)<p.total)Q.move(trip,trip.work.piles.indexOf(Math.min(...trip.work.piles)));
+  assert(Q.check(trip,p.answer));
+  Q.move(trip,'pack');
+  assert.equal(Q.sum(trip.work.piles),p.each);
+}
 let c=camp.syncProgress(camp.fresh(),13);
 const build={kind:'mill-wheel',style:'tide'};
 assert(!camp.command(c,build).ok);

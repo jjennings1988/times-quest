@@ -11,7 +11,10 @@
   // Baking: the plain sheet's blobs, the landmarks the canvases now carry, and the landmarks wanted.
   let plain=null,bakedKey='',bakeWant=null,bakeRun=0,cssText=null;
 
-  function supported(){try{const c=document.createElement('canvas');return !!(c.getContext&&c.getContext('2d'))&&typeof createImageBitmap==='function';}catch(e){return false;}}
+  let available;
+  function supported(){
+    if(available!==undefined)return available;
+    try{if(!root.createImageBitmap)return available=false;const c=document.createElement('canvas');return available=!!(c.getContext&&c.getContext('2d'));}catch(e){return available=false;}}
   const makeCanvas=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;};
   function ensureRoot(){
     if(el)return el;
@@ -64,7 +67,10 @@
     const w=host.getBoundingClientRect().width||864,scale=CP.scaleFor(w,root.devicePixelRatio||1);
     if(base.scale>=scale||base.loading)return base.loading||Promise.resolve();
     const owner=el;
-    base.loading=loadBase(scale,owner).then(s=>{if(el!==owner)return;base.scale=s;base.loading=null;if(pending)startGrow();bakeNow();}).catch(e=>{if(el!==owner)return;base.loading=null;loadingChip(false);console.warn('Chart',e);});
+    base.loading=loadBase(scale,owner).then(s=>{if(el!==owner)return;base.scale=s;base.loading=null;if(pending)startGrow();bakeNow();}).catch(e=>{if(el!==owner)return;base.loading=null;loadingChip(false);console.warn('Chart',e);
+      // Never leave an interactive map on blank paper after a canvas failure.
+      available=false;
+      if(owner?.isConnected&&typeof root.renderMap==='function')root.renderMap();});
     return base.loading;
   }
 
@@ -123,14 +129,15 @@
     if(!glow){glow=document.createElementNS('http://www.w3.org/2000/svg','svg');glow.setAttribute('class','chart-glow');glow.setAttribute('viewBox','0 0 864 1821');glow.setAttribute('preserveAspectRatio','none');glow.setAttribute('aria-hidden','true');}
     if(glow.previousSibling!==host)host.after(glow);glow.classList.toggle('on',data.sky!=='day');glow.classList.toggle('calm',!!data.calm);
     r.classList.toggle('night',data.sky!=='day');r.classList.toggle('calm',!!data.calm);r.dataset.marsh=String((data.stages||{})[0]|0);r.classList.toggle('pencil',!!data.pencil);
-    const stages=data.stages||{},all=!!data.all,key=JSON.stringify([stages,all,data.profile,data.lore,!!data.calm]);
+    const stages=data.stages||{},all=!!data.all,key=JSON.stringify([stages,all,data.profile,data.lore,data.camp,!!data.calm]);
     if(key!==layerKey){
+      cancelAnimationFrame(raf);pending=null;
       layerKey=key;const seen=readSeen(data.profile),fresh={};let grow=null;
       if(seen&&!data.calm)for(const f of Object.keys(stages)){const was=seen[f]|0,now=stages[f]|0;if(now>was){fresh[f]=true;if(!grow||now>=3)grow={family:+f,from:CL.INK_RADIUS[was]||0};}}
-      const land=CL.markup(null,stages,{fresh,all,calm:!!data.calm});
+      const land=CL.markup(null,stages,{fresh,all,camp:data.camp,calm:!!data.calm});
       r.querySelector('.chart-live').innerHTML=`<style>${CB?CB.LIVE_CSS:''}</style><g class="cl-world">${land}</g>`+(CLO?CLO.markup(data.lore):'');
       bakeWant={key:hash(land),markup:land};setBaked(!!bakedKey);bakeNow();
-      glow.innerHTML=CL.glowMarkup(stages);
+      glow.innerHTML=CL.glowMarkup(stages,root.ChartRealms?.glows);
       if(grow){applyMask(Object.assign({},stages,{[grow.family]:seen[grow.family]|0}),false);pending={...grow,stages,all};}
       else{pending=null;applyMask(stages,all);}
       writeSeen(data.profile,stages);

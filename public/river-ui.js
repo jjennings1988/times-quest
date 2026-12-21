@@ -90,8 +90,10 @@ const RiverJourney=(()=>{
     if(!view)return;
     const {x,y}=sites[selection],w=paper.offsetWidth,h=paper.offsetHeight;
     // Centre the whole fork at normal zoom so both directions stay in sight.
-    const centre=!zoom&&selection===2?432:x;
-    view.scrollTo?.({top:h*(y+margin)/height-view.clientHeight*.49,left:w*centre/864-view.clientWidth/2,behavior:smooth&&!calm()?'smooth':'instant'});
+    const fork=!zoom&&selection>=2&&selection<=4;
+    const centre=fork?432:x;
+    const above=selection===2&&fork?Math.min(view.clientHeight-52,Math.max(view.clientHeight*.49,h*(y-sites[4].y)/height+12)):view.clientHeight*.49;
+    view.scrollTo?.({top:h*(y+margin)/height-above,left:w*centre/864-view.clientWidth/2,behavior:smooth&&!calm()?'smooth':'instant'});
   }
   function refresh(){
     const s=progress(),level=Q.level(s),key=[s.bank,level,daylight,calm()].join('/');
@@ -108,8 +110,9 @@ const RiverJourney=(()=>{
     paper.querySelectorAll('.rv-pin').forEach((b,i)=>{
       b.setAttribute('aria-pressed',i===selection);
       b.classList.toggle('done',i<level);
+      b.classList.toggle('rv-marked',i===3&&s.bank==='pear'||i===4&&s.bank==='slate');
       b.querySelector('i').textContent=i<level?'✓':i===3?'W':i===4?'E':i>=5?'✧':i+1;
-      b.setAttribute('aria-label',names[i]+(i<level?', restored':i===level&&i<3?', ready':', preview'));
+      b.setAttribute('aria-label',names[i]+(i<level?', restored':i===level&&i<3?', ready':', preview')+(b.classList.contains('rv-marked')?', your flag':''));
     });
   }
   function handle(e){
@@ -161,7 +164,12 @@ const RiverJourney=(()=>{
       if(result){
         markExpedition('learn');
         state.journey.days=[...new Set([...state.journey.days,dateKey()])].sort().slice(-35);
-        if(result.firstWin&&result.step!==2&&state.campV2)state.campV2=CampV2.awardLearning(state.campV2,0);
+        if(result.step!==2&&state.campV2){
+          if(result.firstWin)state.campV2=CampV2.awardLearning(state.campV2,0);
+          // Return shipments reopen one mill order. Replays never stack supplies.
+          else if(state.campV2.millStyle&&!state.campV2.mills&&CampV2.validSave(state.campV2))
+            state.campV2={...state.campV2,mills:1,revision:state.campV2.revision+1};
+        }
         saveState();sfx.win();
         show(p.step===2?'turn':'win');locate();
         return;
@@ -189,7 +197,7 @@ const RiverJourney=(()=>{
     const meter=`<div class="rv-meter">${[0,1,2].map(j=>`<i class="${j<level?'filled':''}"></i>`).join('')}<b>${level} of 3 restored</b></div>`;
     const tag=i>=3?'Beyond the fork · Preview':i<level?'Restored · Return trip':'Chapter one &nbsp; / &nbsp; Stop '+(i+1);
     const back=btn('map','Back to the river');
-    const next=main('next','Find '+names[Q.current(s)]+' ↑');
+    const next=main('next',i>Q.current(s)?'Back to '+names[Q.current(s)]:'Find '+names[Q.current(s)]+' ↑');
     let body='',scene=i,spoken='';
     if(mode==='intro'){
       scene=-1;
@@ -198,9 +206,10 @@ const RiverJourney=(()=>{
     }else if(mode==='task'){
       const w=s.work,p=Q.task(s),remaining=p.total-Q.sum(w.piles);
       const equal=w.piles.every(x=>x===p.each);
-      const balance=Math.max(...w.piles)-Math.min(...w.piles)>1;
+      const balance=p.share&&Math.max(...w.piles)-Math.min(...w.piles)>1;
       const unit=p.share?p.item+' per '+p.unit:p.unit+'s';
       const tip=feedback||(equal?p.ask:balance?'One has more. Move one to a smaller group.':
+        p.share&&remaining<p.groups?'Tap the smallest '+p.unit+' to finish sharing.':
         p.share?'Tap a '+p.unit+' or give one to each.':'Make one '+p.unit+' at a time.');
       spoken=equal?p.ask:p.prompt;
       const piles=w.piles.map((n,j)=>{
@@ -220,7 +229,7 @@ const RiverJourney=(()=>{
       body+='<div class="rv-row">'+btn('clear','Start over')+btn('map','Save & map')+'</div>';
     }else if(mode==='turn'){
       const p=Q.task(s);
-      spoken=`${p.total} paddles shared across ${p.groups} wheels. Each wheel gets ${p.each} paddles. What if we know the number of paddles instead?`;
+      spoken=`Each of the ${p.groups} wheels gets ${p.each} paddles. Now use the same ${p.total} paddles. How many wheels can we make with ${p.each} on each?`;
       body=heading('Two ways to divide · 1 of 2',p.total+' ÷ '+p.groups+' = '+p.each)+words(spoken)+main('begin','Turn it around →')+back;
     }else if(mode==='win'){
       const repeat=s.rounds[i]>1;
@@ -228,8 +237,8 @@ const RiverJourney=(()=>{
       spoken=p.share?p.each+' loaves for each crew.':p.groups+' '+p.unit+'s of '+p.each+' '+p.item+'.';
       body=heading(repeat?'Return trip complete':names[i]+' restored',p.total+' ÷ '+p.divisor+' = '+p.answer)+
         `<h3>${p.groups} × ${p.each} = ${p.total}</h3>`+
-        words(spoken+' '+(repeat?'The crew has a new order for your next visit.':rewards[i]))+
-        (i===2?main('mill',state.campV2?.millStyle?'Visit my watermill':'Build the second wheel →'):level<3?next:'')+back;
+        words(spoken+' '+(repeat?(state.campV2?.millStyle?'Millie has a log order ready at home.':'There’s a fresh shipment for your next visit.'):rewards[i]))+
+        (i===2||state.campV2?.millStyle?main('mill',state.campV2?.millStyle?'Visit my watermill':'Build the second wheel →'):level<3?next:'')+back;
     }else if(i<3&&i>Q.current(s)){
       body=heading('Further up the river',names[i])+words('Restore '+names[Q.current(s)]+' first to open this part of the trail.')+next;
     }else if(i>=3){
@@ -238,7 +247,7 @@ const RiverJourney=(()=>{
         (level===3&&i<=4?(s.bank===bank?'<strong>✓ Marked on your map</strong>':main(bank,'Mark this bank first'))+btn('mill','Visit Millie at home'):'')+
         next;
     }else{
-      const resume=s.work&&Q.task(s).site===i;
+      const resume=s.paused[i]||s.work&&Q.task(s).site===i;
       const home=i===2&&level===3;
       body=heading(tag,names[i])+words(resume?'Your supplies are right where you left them.':home?
         'Which bank would you visit first? Mark your favorite on the map. Both trails are previews.':

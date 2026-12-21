@@ -292,8 +292,10 @@ function centerExplorer(){
   const top=$('journey-map-controls').getBoundingClientRect().bottom;
   const bottom=map.querySelector('.map-continue-wrap').getBoundingClientRect().top;
   const rect=node.getBoundingClientRect(),behavior=state.settings.calm||prefersReducedMotion()?'auto':'smooth';
+  const pass=node.querySelector('.river-pass');
   if(bottom>top&&map.scrollBy){
-    map.scrollBy({top:rect.top+rect.height/2-(top+bottom)/2,behavior});
+    const delta=rect.top+rect.height/2-(top+bottom)/2;
+    map.scrollBy({top:pass?Math.min(delta,pass.getBoundingClientRect().top-top-10):delta,behavior});
     if($('map-trail').classList.contains('zoomed'))$('map-trail').scrollBy({left:rect.left+rect.width/2-map.clientWidth/2,behavior});
   }else node.scrollIntoView({block:'center',behavior});
 }
@@ -305,7 +307,7 @@ function improveMapNavigation(){
     const fam=REALM_ORDER[i],button=node.querySelector('.realm-bubble');button.setAttribute('role','button');button.tabIndex=0;
     button.setAttribute('aria-label',`${REALMS[fam].name}, times ${fam}, ${realmStars(fam).stars} of 3 stars${unlockedFamilies().includes(fam)?'':', route preview'}`);
     if(!unlockedFamilies().includes(fam))button.onclick=()=>openQuestCard(`<section class="journey-card"><h2>${REALMS[fam].name}</h2><p>Restore earlier realms, or show what you already know in six calm questions.</p><button class="btn gold" onclick="closeQuestCard();startReadiness(${fam})">Try a starting check</button></section>`);
-    button.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();button.click();}};
+    if(button.tagName!=='BUTTON')button.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();button.click();}};
   });
   const summit=document.querySelector('.summit-node .realm-bubble');summit.setAttribute('role','button');summit.tabIndex=allConquered()?0:-1;summit.setAttribute('aria-disabled',String(!allConquered()));summit.setAttribute('aria-label','Mount Twelve summit');summit.onkeydown=e=>{if(allConquered()&&(e.key==='Enter'||e.key===' ')){e.preventDefault();startSummit();}};
   const controls=$('journey-map-controls');
@@ -335,7 +337,7 @@ function showMapKey(){
     sym(`<path d="M22 4 l5 10 l11 1.5 l-8 7.5 l2 11 l-10 -5.5 l-10 5.5 l2 -11 l-8 -7.5 l11 -1.5z" transform="translate(0 -2) scale(1 .9)" fill="#e6b84a" stroke="#8a6212" stroke-width=".8"/>`,'Gold leaf: a realm mastered'),
     sym(`<path d="M6 24 L14 10 L22 24Z" fill="#e8dcc0" stroke="${I}" stroke-width=".7"/><path d="M22 24 L29 12 L36 24Z" fill="#c0503a" stroke="${I}" stroke-width=".7"/><path d="M29 12 V5 h5 l-1 2 l1 2 h-5" fill="#e0b24a" stroke="${I}" stroke-width=".4"/>`,'Willowbrook, your camp'),
   ];
-  openQuestCard(`<section class="journey-card"><h2>Reading the map</h2><p>This chart is drawn the way old maps were. Here is what the marks mean.</p><ul class="map-key">${rows.join('')}</ul><p><small>A league is forty chart steps; the bar at the foot of the map shows two. Pencil notes in the margins were left by an earlier traveller.</small></p><button class="btn gold" onclick="closeQuestCard()">Back to the map</button></section>`);
+  openQuestCard(`<section class="journey-card"><h2>Reading the map</h2><p>Tap a place or its name. Look for your gold number to keep going. Dotted seals are places you can peek at.</p><p>Earn a star to start building. Help your guardian to restore the land. Finish the Fact Trail for a celebration!</p><ul class="map-key">${rows.join('')}</ul><p><small>Pinch to zoom or use the + and − buttons under Tools. Your buildings change the picture of Willowbrook.</small></p><button class="btn gold" onclick="closeQuestCard()">Back to the map</button></section>`);
 }
 function startShortReview(){const due=dueFactEntries(3);if(!due.length){toast('Your review is up to date');return;}lastConfig={fn:startShortReview,args:[]};startQuiz({mode:'review',fams:unlockedFamilies(),queue:due.map(([k])=>{const [a,b]=k.split('*').map(Number);return makeQ(a,b);}),timed:false,title:'A visit with familiar facts'});}
 let parentOpenPanels=new Set();

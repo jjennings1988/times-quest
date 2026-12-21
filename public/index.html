@@ -926,6 +926,7 @@ body.reduce-motion .camp-viewport{scroll-snap-type:none}
 <link rel="stylesheet" href="family-lessons.css">
 <link rel="stylesheet" href="map-backdrop.css">
 <link rel="stylesheet" href="map-chart.css">
+<link rel="stylesheet" href="atlas.css">
 </head>
 <body>
 <div id="app">
@@ -1103,6 +1104,7 @@ body.reduce-motion .camp-viewport{scroll-snap-type:none}
 <script src="chart-bake.js"></script>
 <script src="map-zoom.js"></script>
 <script src="map-chart.js"></script>
+<script src="atlas.js"></script>
 <script src="river-chart.js"></script>
 <script src="river-art.js"></script>
 <script src="river-quest.js"></script>
@@ -1527,7 +1529,7 @@ const PREF_DEFAULTS = {
   clicks: true,     // keypad tap sounds
   ambience: false,  // optional, low-volume Base Camp soundscape
   narrate: true,    // read lesson prompts, word problems and hints aloud
-  chartMap: false,  // testing: the hand-drawn, code-painted adventure map
+  chartMap: true,   // Living Atlas. Keep each saved preference.
   chartPencil: false, // the hand-drawn map in pencil only, as it looks before a realm is restored
 };
 const fastMs   = () => state.settings.window;
@@ -2243,12 +2245,12 @@ function mapLoreData(){
     positions:MAP_POSITIONS,allRestored:allConquered(),summitDone:!!state.summitDone,
     realms:REALM_ORDER.map(f=>({family:f,name:REALMS[f].name,pet:REALMS[f].petName,color:REALMS[f].color,unlocked:unlocked.includes(f),restored:!!state.realms[f].conquered,stars:realmStars(f).stars,trail:factTrailProgress(f).count,strategyNote:LearningJourney.lesson(f).idea}))};
 }
-/* The hand-drawn chart (testing): each realm's stage decides how far its ink has spread. */
+/* The Living Atlas: each realm's stage decides how far its ink has spread. */
 function useChartMap(){return !!(state.settings.chartMap&&window.MapChart&&MapChart.supported());}
 function mapChartData(){
   const lore=mapLoreData();
     const stage=f=>ChartLandmarks.stageFor({trial:!!state.realms[f].trial,conquered:!!state.realms[f].conquered,stars:realmStars(f).stars});
-  return {stages:Object.fromEntries(REALM_ORDER.map(f=>[f,stage(f)])),
+  return {camp:ChartLandmarks.campDetails(state.campV2,state.river?.bank),stages:Object.fromEntries(REALM_ORDER.map(f=>[f,stage(f)])),
     all:!!state.summitDone,calm:lore.calm,pencil:!!state.settings.chartPencil,
     // What the chart shows about learning: open realms, Fact Trail milestones, stars, the finished map.
     lore:{realms:lore.realms.map(q=>({family:q.family,unlocked:q.unlocked,trail:q.trail,stars:q.stars})),explorer:lore.explorer,allRestored:lore.allRestored,summitDone:lore.summitDone},sky:window.MapBackdrop?MapBackdrop.skyNow(lore):'day',profile:String(activeProfileId||'solo')};
@@ -2276,6 +2278,7 @@ function renderMap(){
   const unlocked=unlockedFamilies();
   const completedCount=conquestCount();
   const chart=useChartMap();
+  $('screen-map').classList.toggle('atlas-open',chart);
   trail.innerHTML=`<div class="map-world${chart?' charted':''}"><div class="map-art${chart?' map-chart':''}" aria-hidden="true"></div>${mapRouteSvg(completedCount)}</div>`;
   if(window.MapZoom){MapZoom.setEnabled(chart);MapZoom.apply();}
   if(!chart&&window.MapChart)MapChart.release();
@@ -2288,6 +2291,7 @@ function renderMap(){
   const summitOpen=allConquered();
   summit.innerHTML=`<div class="realm-bubble" style="background:${summitOpen?'linear-gradient(135deg,#FFE08A,#FFC53D)':'#6F6258'};${summitOpen?'':'filter:sepia(.8) grayscale(.7) brightness(.72)'}">${state.summitDone?'🏆':'⛰️'}</div>
     <div class="meta"><div class="nm">Mount Twelve</div><div class="fam">${state.summitDone?'CONQUERED! 🎉':summitOpen?'THE FINAL CHALLENGE':'CONQUER EVERY REALM'}</div></div>`;
+  if(chart) summit.innerHTML='<button type="button" class="realm-bubble atlas-peak">Mount Twelve <span aria-hidden="true">'+(state.summitDone?'★':'✦')+'</span></button>';
   if(summitOpen) { summit.querySelector('.realm-bubble').style.cursor='pointer'; summit.querySelector('.realm-bubble').onclick=()=>startSummit(); }
   
   REALM_ORDER.forEach((fam,i)=>{
@@ -2299,7 +2303,7 @@ function renderMap(){
     const point=MAP_POSITIONS[i];
     node.className=`realm-node ${isUnlocked?'':'locked'} ${isHere?'here':''} ${state.realms[fam].conquered?'conquered':''} ${chart&&stars===3?'gilded':''}`;
     node.style.cssText=`left:${point.x}%;top:${point.y}%`;
-    node.innerHTML=`
+    node.innerHTML=chart?Atlas.pin(fam,r.name,stars,isUnlocked,isHere,realmCharacter(fam),isHere?avatarStr():''):`
       <div class="realm-bubble" style="background:${r.color}"><span class="realm-number">×${fam}</span>${isUnlocked?realmCharacter(fam):'🔒'}
         ${state.realms[fam].conquered?'<div class="badge">✓</div>':''}
       </div>
@@ -2321,6 +2325,7 @@ function renderMap(){
     summit.append(pass);
   }
   improveMapNavigation();
+  if(window.Atlas)Atlas.attach(world,chart);
   if(window.MapBackdrop)try{MapBackdrop.render($('screen-map'),mapLoreData());}catch(e){console.warn('Map backdrop',e);}
   if(chart)try{MapChart.render(world.querySelector('.map-chart'),mapChartData());}catch(e){console.warn('Map chart',e);}
   // quest banner
@@ -2330,7 +2335,7 @@ function renderMap(){
   $('daily-quest').classList.toggle('done',state.questDone);
   $('chest-banner').style.display = (state.chest && state.chestFrom!==todayStr()) ? 'flex':'none';
   $('map-quest-toggle').classList.toggle('has-reward',!state.questDone || $('chest-banner').style.display==='flex');
-  // scroll to current realm
+  // Center the current destination after laying out its label.
   setTimeout(()=>{
     const here=trail.querySelector('.here');
     if((here||summitOpen)&&$('screen-map').classList.contains('active'))centerExplorer();
@@ -3359,7 +3364,7 @@ function renderParent(){
       <div class="toggle-row"><span class="lbl">${icon('camp')} Camp ambience</span>${switchButton('Camp ambience',st.ambience,"toggleSetting('ambience')")}</div>
       <div class="pref-note">Camp ambience is optional, quiet, and pauses when the app is hidden. Calm mode always turns it off.</div>
 
-      <div class="toggle-row"><span class="lbl">${icon('map')} Hand-drawn map (testing)</span>${switchButton('Hand-drawn map',st.chartMap,"toggleSetting('chartMap')")}</div>
+      <div class="toggle-row"><span class="lbl">${icon('map')} Living Atlas · hand-drawn map</span>${switchButton('Hand-drawn map',st.chartMap,"toggleSetting('chartMap')")}</div>
       <div class="pref-note">Try the new chart drawn by the app itself: it starts as a pencil sketch and fills with ink and colour as each realm is restored. It is drawn once on this device, then saved.</div>
 
       <div class="toggle-row" style="margin-top:6px"><span class="lbl">${icon('trash')} Reset all progress</span><button class="btn coral small" onclick="resetAll()">Reset</button></div>
@@ -3963,6 +3968,7 @@ function enterCampV2(){
   try{
   campV2Session=CampV2.mount(host,{profileId:owner,currentProfileId:()=>activeProfileId,
     onRiver:allConquered()?RiverJourney.open:null,
+    riverBank:state.river?.bank,
     getSave:()=>state.campV2,setSave:next=>{if(owner===activeProfileId){state.campV2=next;state.gems=next.gems;saveState();updateChips();}},
     guardians:REALM_ORDER.map(family=>({family,name:REALMS[family].petName,color:REALMS[family].color,defeated:!!state.realms[family].conquered})),
     companions:state.campMonsterFavorites.map(key=>{const [a,b]=key.split('*').map(Number);return {key,a,b,...monsterIdentity(a,b)};}),

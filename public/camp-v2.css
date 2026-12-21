@@ -133,3 +133,9 @@
 .cv2-wheel button{flex:1;border-bottom:5px solid #d66b31}
 .cv2-wheel button[data-wheel=tide]{border-color:#3288aa}
 .cv2-wheel button[aria-pressed=true]{background:#23534a;color:#fff6cc;opacity:1}
+@media(max-height:760px) and (orientation:portrait){
+  .cv2-shell:has(.cv2-wheel) .cv2-world-notes{display:none}
+  .cv2-shell:has(.cv2-wheel) .cv2-camera{display:none}
+  .cv2-tray:has(.cv2-wheel) .cv2-tray-title small{display:none}
+  .cv2-tray:has(.cv2-wheel) .cv2-says{display:none}
+}

@@ -110,8 +110,25 @@ function decorate(canvas,level,calm,dusk,bank){
   c.clearRect(0,0,canvas.width,canvas.height);
   c.setTransform(scale,0,0,scale,0,margin*scale);
   c.lineJoin='round';c.lineCap='round';
-  for(let i=0;i<8;i++){for(const k of routeIndices[i]){const path=ROUTE_PATHS[k];c.save();c.setLineDash([3,8]);line(c,path,complete.has(i)?'#854d24':'#755f4c9e',5);if(complete.has(i))line(c,path,'#ffe294',3.2);c.restore()}}
-for(let i=0;i<8;i++){let {x,y}=sites[i];scene(c,x,y,1,()=>{if(complete.has(i)){landmark(c,i,true,bank==="pear",bank==="slate",bank==="slate"?teal:red)}else{c.globalAlpha=.58;c.filter='grayscale(1)';landmark(c,i,false,false,false);c.globalAlpha=1;c.filter='none'}})}
+  const marked=bank==='pear'?3:bank==='slate'?4:-1;
+  for(const [i,segments] of routeIndices.entries()){
+    for(const k of segments){
+      const path=ROUTE_PATHS[k];
+      c.save();
+      c.setLineDash(i===marked?[10,7]:[3,8]);
+      line(c,path,complete.has(i)?'#854d24':i===marked?teal:'#755f4c9e',i===marked?7:5);
+      if(complete.has(i)||i===marked)line(c,path,i===marked?'#fffaf0':'#ffe294',3.2);
+      c.restore();
+    }
+  }
+  sites.forEach(({x,y},i)=>scene(c,x,y,1,()=>{
+    if(complete.has(i))landmark(c,i,true,marked===3,marked===4,marked===4?teal:red);
+    else{
+      c.save();c.globalAlpha=.58;c.filter='grayscale(1)';
+      landmark(c,i,false,false,false);c.restore();
+      if(marked===i)scene(c,0,-42,1.8,()=>flag(c,0,0,i===3?red:teal));
+    }
+  }));
 
   trim(c);
   const draw=[];

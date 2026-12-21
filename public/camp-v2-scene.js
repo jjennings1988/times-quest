@@ -4,7 +4,7 @@ import * as THREE from './vendor/three/three.module.min.js';
 import {createWorldDetails} from './camp-world-details.js';
 import {createInk} from './camp-ink.js';
 
-export function createScene(canvas, {catalog, footprint, sources, world, avatar, guardians=[], placementReason, lowPower=false, onContextLost, onContextRestored, ownerName='', visitor=null, goldRealms=[], season='summer', patterns=null, friends=[], today=null}) {
+export function createScene(canvas, {catalog, footprint, sources, world, avatar, guardians=[], placementReason, lowPower=false, onContextLost, onContextRestored, ownerName='', visitor=null, goldRealms=[], season='summer', patterns=null, friends=[], today=null, riverBank=null}) {
   const renderer = new THREE.WebGLRenderer({canvas, antialias:!lowPower, alpha:false, powerPreference:'low-power'});
   try{
   renderer.outputColorSpace=THREE.SRGBColorSpace;
@@ -526,7 +526,7 @@ export function createScene(canvas, {catalog, footprint, sources, world, avatar,
   function render(state,time){if(disposed||renderer.getContext().isContextLost())return;lastRender=[state,time];const {save,explorer,pet,heading,walking,seated,preview,selected,mode,calm,activity,building}=state;sync(save);syncWorn(save.worn);
     // Compile every material once while the camp opens, so hopping to the village never stalls on a blank frame.
     if(!warmed){warmed=true;try{renderer.compile(scene,camera);}catch{}}updateCamera(state.camera);worldDetails.update(time,calm,skyNow(save));
-    worldDetails.millRace(save.millStyle,time,calm);
+    worldDetails.millRace(save.millStyle,time,calm,riverBank);
     const sky=skyNow(save);if(wasNight!==sky){wasNight=sky;const k=SKIES[sky];scene.background.set(k.bg);scene.fog.color.copy(scene.background);ambient.intensity=k.ai;ambient.color.set(k.amb);sun.intensity=k.si;sun.color.set(k.sun);windowGlass().emissiveIntensity=k.glow;renderer.shadowMap.needsUpdate=true;}
     visitLights(save,time,calm);
     animateLiving(time,calm,sky);animateLife(time,Math.min(80,Math.max(0,time-(lastTime||time))),calm,save,sky==='night');

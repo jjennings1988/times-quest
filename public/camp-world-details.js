@@ -130,7 +130,7 @@ export function createWorldDetails(api) {
   // Millie's second axle sits over a stone-lined channel on the river side.
   // Build it only on a profile that has actually fitted a wheel.
   let extension=null;
-  function makeRace(){
+  function makeRace(riverBank){
     const bank=new THREE.Group(),rotor=new THREE.Group(),trim=[],foam=[];
     const timber='#79482f',brass='#f7b549',water='#58bcba';
     for(let i=0;i<6;i++){
@@ -164,13 +164,19 @@ export function createWorldDetails(api) {
     }
     box(bank,timber,20,y+1.84,16.85,.12,3.68,.12);
     trim.push(box(bank,brass,20,y+3.12,17.48,.07,.81,1.2));
-    box(bank,'#fff0ac',19.94,y+3.12,17.48,.08,.39,.39).rotation.x=.785;
+    if(riverBank==='pear'){
+      piece(bank,roundG,'#ffdc59',20,y+3.03,17.48,.09,.24,.24);
+      piece(bank,roundG,'#ffdc59',20,y+3.22,17.48,.09,.18,.15);
+      piece(bank,roundG,'#235834',20,y+3.39,17.36,.09,.08,.17).rotation.x=.4;
+    }else if(riverBank==='slate'){
+      for(let i=0;i<3;i++)box(bank,'#fff0ac',20,y+3.12,17.18+i*.3,.11,.39,.18).rotation.x=-.4;
+    }else box(bank,'#fff0ac',20,y+3.12,17.48,.11,.39,.39).rotation.x=.785;
     bank.userData.location='mill';picks.add(bank);
     return {rotor,trim,foam};
   }
-  function millRace(style,time,calm){
+  function millRace(style,time,calm,riverBank){
     if(!style)return;
-    if(!extension)extension=makeRace();
+    if(!extension)extension=makeRace(riverBank);
     const {rotor,trim,foam}=extension;
     if(style!==extension.style){
       for(const m of trim)m.material=mat(style==='cedar'?'#e46538':'#2d9cc4');
