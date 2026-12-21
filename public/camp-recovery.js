@@ -21,7 +21,11 @@ function restartCamp(lowPower=false){
   if(lowPower&&window.CampV2&&CampV2.validSave(state.campV2)){state.campV2={...state.campV2,quality:'low'};saveState();}
   enterCampV2();
 }
-function reloadCampApp(){flushProfileSave();window.location.reload();}
+async function reloadCampApp(){
+  await flushProfileSave();
+  if(memoryFallback.size){toast('Keep this page open. Ask a grown-up to back up your progress before reloading.');return;}
+  window.location.reload();
+}
 function campRecoveryScreen(code,detail){
   recordCampDiagnostic({code,detail:detail||(code==='invalid-save'?'Camp save failed validation; original data retained.':'Camp command module is unavailable.')});
   $('screen-camp-v2').innerHTML=`<section class="card camp-recovery-screen"><h2>Your camp needs a hand</h2><p>${code==='invalid-save'?'Your saved camp could not be opened. We have kept the original data. Restarting will not erase or replace it.':code==='controller-error'?'The camp controls could not open. Your progress is kept. Try again or reload the app.':'Some camp files are missing. Go online and reload the app to download them.'}</p><button class="btn gold" onclick="restartCamp()">Try opening again</button><button class="btn" onclick="reloadCampApp()">Reload app</button><button class="btn" onclick="showScreen('screen-parent')">Backups and diagnostics</button><button class="btn" onclick="showScreen('screen-map')">Back to adventure</button></section>`;

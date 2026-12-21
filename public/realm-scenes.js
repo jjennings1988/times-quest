@@ -56,10 +56,14 @@ function warmPaintedRealm(family){
   RealmScenes.assets(family).forEach(src=>{const img=new Image();img.decoding='async';img.src=src;});
   if(navigator.serviceWorker)navigator.serviceWorker.ready.then(reg=>reg.active?.postMessage({type:'WARM_REALM',family})).catch(()=>{});
 }
-function paintedRealmStory(family){
-  if(family===4)return squarestoneStory();
+function storyAction(family,next){
+  const trail=factTrailProgress(family);
+  return [next.fn.startsWith('startFactTrail')?`Earn star 3 · ${trail.count}/13 checked · ${Math.min(5,trail.remaining.length)} now`:next.label,next.fn];
+}
+function paintedRealmStory(family,next){
+  if(family===4)return squarestoneStory(next);
   const v=RealmScenes.view(family,{...state.realms[family],stars:realmStars(family).stars});
   if(!v)return '';
-  const action=v.index===4?['Explore my next destination','doContinue()']:v.index===3?['Earn the celebration decorations',`startFactTrail(${family})`]:v.index>=1?[`Help ${v.guardian} restore this place`,`startBoss(${family})`]:[`Discover with ${v.guardian}`,`startLearn(${family})`];
+  const action=storyAction(family,next);
   return `<div class="ss-story"><span>YOUR WORK CHANGES THIS PLACE</span><p>${v.description}</p><button class="btn gold ss-story-action" onclick="${action[1]}">${action[0]} <span aria-hidden="true">→</span></button></div>`;
 }

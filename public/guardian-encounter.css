@@ -13,6 +13,10 @@
 #screen-quiz.guardian-active .ss-encounter figcaption{display:none}
 #screen-quiz.guardian-active #encounter-task{margin:8px 12px 3px;padding:10px 13px;background:#fff5df;text-align:left}
 #screen-quiz.guardian-active #encounter-task .encounter-prompt{font:700 15px/1.4 var(--body);margin:0}
+#screen-quiz.guardian-active .encounter-prompt{display:flow-root}
+#screen-quiz.guardian-active .encounter-prompt .say-btn{float:right;min-width:44px;min-height:44px;margin:0 0 0 6px}
+#screen-quiz #hint-body{max-height:min(40dvh,370px);overflow:auto;overscroll-behavior:contain;padding:4px}
+#screen-quiz #hint-btn{min-height:44px}
 #screen-quiz.guardian-active .encounter-groups summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font:800 12px var(--body);color:#345c50}
 #screen-quiz.guardian-active .encounter-groups summary:before{content:'＋';margin-right:6px}.encounter-groups[open] summary:before{content:'−'!important}
 #screen-quiz.guardian-active .encounter-options{margin:8px 0 0}.encounter-options button{min-height:44px}
@@ -37,6 +41,66 @@
   #screen-quiz .key{padding:0!important;min-height:44px!important;height:44px;font-size:24px}
   #screen-quiz .keypad{grid-template-rows:repeat(4,44px)!important;max-height:none!important}
 }
+#screen-quiz.summit-active .quiz-top .hp-track,
+#screen-quiz.siege-active .battle-mechanic{display:none}
+#screen-quiz.summit-active #boss-bar{background-size:cover;background-position:center 45%;padding:10px 16px;color:white}
+.summit-route{flex:1;text-shadow:0 2px 3px #12162e}
+.summit-route .hp-track{height:10px;margin-top:8px}
+.summit-route #boss-hp,#screen-quiz.siege-active #battle-hp{background:linear-gradient(90deg,#46d594,#ffda81)}
+@media (orientation:landscape) and (max-height:520px){
+  #screen-quiz.guardian-active:has(.trail-workshop) .battle-stage{display:none}
+  #screen-quiz.guardian-active:has(.trail-workshop) .quiz-top{padding-block:3px}
+  #screen-quiz.guardian-active:has(.trail-workshop) .quiz-top:after{display:block}
+  #screen-quiz.guardian-active:has(.trail-workshop) .question-zone{grid-column:2;grid-row:1;min-height:48px;align-self:start}
+  #screen-quiz.guardian-active:has(.trail-workshop)>:is(#keypad,#hint-card){grid-row:2 / span 8;align-self:start}
+  #screen-quiz.guardian-active:has(.trail-workshop)>#hint-card{max-height:calc(100dvh - 76px - var(--safe-bottom))}
+  #screen-quiz.guardian-active:has(.trail-workshop) #question-help{margin-block:2px}
+}
+
+/* Sensei’s courtyard keeps the rack puzzle and equation on the same screen. */
+.trail-workshop{margin-top:6px;background:linear-gradient(150deg,#214947,#102c34);border-radius:13px;padding:8px;box-shadow:inset 0 1px 4px #13292d}
+.trail-racks{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.trail-racks button{display:flex;justify-content:center;align-items:center;padding:0 2px;min-height:44px;gap:1px;background:#182f30;border:1px solid #ac825b;border-top:4px solid #cb9759;border-radius:5px;color:#ffe5ad;cursor:grab;touch-action:none;font-size:22px}
+.trail-racks button[aria-pressed=true]{border:2px dashed #f6ce7b;background:#45615c}
+.trail-racks button.carried{position:relative;z-index:3;pointer-events:none}
+.trail-racks svg{width:20%;max-height:27px;filter:drop-shadow(0 0 3px #ffb93c70);pointer-events:none}
+.trail-dock{display:flex;align-items:center;justify-content:space-between;padding:5px 8px;min-height:39px;background:#365750;border-radius:8px;margin-top:6px;color:#fff1cd;font-size:12px}
+.trail-dock strong{font:800 17px var(--display);color:#ffda81}
+.trail-dock.ready{outline:2px solid #ffda81}
+.trail-solution summary{padding:12px;cursor:pointer}
+#screen-quiz.guardian-active #encounter-task:has(.trail-workshop){padding:7px 8px}
+#screen-quiz.guardian-active:has(.trail-workshop) #guardian-restoration-scene{height:clamp(30px,calc(10dvh - var(--safe-top)),118px)}
+#screen-quiz.boss-active.guardian-active:has(.trail-workshop) .battle-stage{min-height:0!important;flex-basis:auto!important;height:auto!important}
+#screen-quiz.guardian-active:has(.trail-workshop) .question-zone{flex-direction:row;gap:12px;min-height:64px;padding:4px;flex:0 0 auto}
+#screen-quiz.guardian-active:has(.trail-workshop) .q-text{font-size:30px}
+#screen-quiz.guardian-active:has(.trail-workshop) .answer-box{min-width:78px;font-size:25px}
+#screen-quiz.guardian-active:has(.trail-workshop) .keypad{grid-template-rows:repeat(4,minmax(44px,1fr));max-height:252px}
+@media(max-height:700px){.trail-racks{gap:3px}.trail-workshop{padding:5px}.trail-dock{margin-top:3px;min-height:30px;padding:3px 6px}
+#screen-quiz.guardian-active:has(.trail-workshop) #guardian-restoration-scene{height:42px}}
+@media(max-height:840px) and (orientation:portrait){
+  #screen-quiz.guardian-active:has(.trail-workshop) .battle-hud{min-height:44px;padding:5px 12px!important}
+  #screen-quiz.guardian-active:has(.trail-workshop) .quiz-top{padding-block:calc(3px + var(--safe-top)) 3px}
+  #screen-quiz.guardian-active:has(.trail-workshop) .keypad{grid-template-rows:repeat(4,44px)!important;gap:6px!important;max-height:none!important;flex:0 0 auto;padding-block:6px max(8px,var(--safe-bottom))!important}
+  #screen-quiz.guardian-active:has(.trail-workshop) .key{height:44px!important;min-height:44px!important;padding:0!important}
+}
+@media(max-height:770px) and (orientation:portrait){
+  #screen-quiz.guardian-active:has(.trail-workshop) .battle-stage{display:none}
+  #screen-quiz.guardian-active:has(.trail-workshop) .quiz-top{padding-block:calc(var(--safe-top) + 3px) 2px}
+  #screen-quiz.guardian-active:has(.trail-workshop) .question-zone{min-height:48px;padding:1px 6px!important}
+  #screen-quiz.guardian-active:has(.trail-workshop) .keypad{min-height:0;padding-bottom:max(6px,var(--safe-bottom))!important;margin-top:0}
+  #screen-quiz.guardian-active:has(.trail-workshop) #question-help{margin:2px auto;min-height:38px}
+}
+@media(max-height:600px) and (orientation:portrait){
+  #screen-quiz.guardian-active:has(.trail-workshop) #encounter-task{padding:3px 6px;margin-block:2px}
+  #screen-quiz.guardian-active:has(.trail-workshop) .encounter-prompt{font-size:12px;line-height:1.15}
+  #screen-quiz.guardian-active:has(.trail-workshop) .keypad{gap:3px!important;padding-top:2px!important}
+}
+#screen-quiz.guardian-active:has(.trail-workshop) .quiz-top:after{content:attr(data-stages);font-weight:800;font-size:12px;margin-left:auto;color:#ffe3a1}
+@media(min-height:771px), (orientation:landscape) and (min-height:521px){#screen-quiz.guardian-active:has(.trail-workshop) .quiz-top:after{display:none}}
+.trail-racks button.many{display:grid;grid-template-columns:repeat(4,1fr);gap:0;justify-items:center}
+.trail-racks button.many svg{width:100%;max-height:13px}
+
+
 /* 0.27.1: allies never shake the screen. Progress glows; a miss dims softly while help appears. */
 #screen-quiz.guardian-active .battle-stage.restore-glow #guardian-restoration-scene{animation:restore-glow .8s ease-out}
 #screen-quiz.guardian-active .battle-stage.guide-hint #guardian-restoration-scene{animation:guide-hint .9s ease-in-out}

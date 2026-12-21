@@ -20,9 +20,11 @@ async function main(){
     check(`${f}: view leaves content unchanged`,before===JSON.stringify(Scenes.definitions[f]));
   }
   // Execute the real service worker's targeted warming contract.
-  const events={},cached=new Set(),cache={match:async p=>cached.has(p),add:async p=>cached.add(p),addAll:async paths=>paths.forEach(p=>cached.add(p))};
-  const sandbox={self:{addEventListener:(name,fn)=>events[name]=fn},caches:{open:async()=>cache},URL,Promise,location:{origin:'https://scenes.test'}};
+  const events={},cached=new Set(),cache={match:async p=>cached.has(p),add:async p=>cached.add(p),addAll:async paths=>paths.forEach(p=>cached.add('.'+new URL(p.url).pathname))};
+  const sandbox={self:{registration:{scope:'https://scenes.test/'},addEventListener:(name,fn)=>events[name]=fn},caches:{open:async()=>cache,match:cache.match},Request,URL,Promise,location:{origin:'https://scenes.test'}};
   const sw=fs.readFileSync(path.join(__dirname,'../public/sw.js'),'utf8');vm.runInNewContext(sw,sandbox);
+  const html=fs.readFileSync('public/index.html','utf8');
+  sandbox.fetch=async()=>new Response(html);
   let work;events.install({waitUntil:p=>work=p});await work;
   check('painted frame downloads do not block shell installation',![...cached].some(p=>p.includes('/scenes/')));
   for(const f of families){cached.clear();events.message({data:{type:'WARM_REALM',family:f},waitUntil:p=>work=p});await work;
