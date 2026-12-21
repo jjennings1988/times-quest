@@ -1,5 +1,5 @@
 /* Times Quest service worker — offline-first app shell */
-const CACHE = 'times-quest-v128';
+const CACHE = 'times-quest-v129';
 const BUILD = CACHE.slice('times-quest-'.length);
 const SQUARESTONE_ART=['landscape','ruins','foundation','walls','restored','celebrated'].map(name=>`./art/realm/squarestone/${name}-v1.webp`);
 const PAINTED_REALM_ART=Object.fromEntries(Array.from({length:13},(_,f)=>[f,f===4?[]:['ruins','foundation','walls','restored','celebrated','landscape'].map(stage=>`./art/realm/scenes/x${f}/${stage}-${stage==='landscape'?'v1':'v2'}.webp`)]));
@@ -293,11 +293,9 @@ const OPTIONAL = [
 async function refreshShell(repair=false) {
   const cache=await caches.open(CACHE);
   const fresh=path=>new Request(new URL(path,self.registration.scope),{cache:'reload'});
-  if(repair){
-    // Never put a different deployment in the running build's cache.
-    const res=await fetch(fresh('./index.html'));
-    if(!res.ok||!(await res.text()).includes(`name="app-build" content="${BUILD}"`))throw Error('Check for updates first');
-  }
+  // Refuse a stale HTML response or a deployment with mismatched build IDs.
+  const res=await fetch(fresh('./index.html'));
+  if(!res.ok||!(await res.text()).includes(`name="app-build" content="${BUILD}"`))throw Error('Build mismatch');
   const includeCamp=repair||await caches.match('./camp-v2-scene.js');
   const paths=includeCamp?CORE.concat(CAMP_3D):CORE;
   await cache.addAll(paths.map(fresh));
@@ -347,12 +345,25 @@ self.addEventListener('message', (e) => {
   if (e.data && e.data.type === 'CACHE_CAMP_3D') e.waitUntil(caches.open(CACHE).then(cache=>Promise.all(CAMP_3D.map(async path=>{if(!(await cache.match(path)))await cache.add(path);}))).catch(()=>{}));
 });
 
+async function retireReleases(){
+  const old=(await caches.keys()).filter(k=>k!==CACHE&&/^times-quest-v\d+$/.test(k));
+  if(!old.length)return;
+  // Preserve already downloaded adventure art for offline play. Only known
+  // art paths can carry over. All scripts and styles come from the new shell.
+  const art=new Set(OPTIONAL.map(path=>new URL(path,self.registration.scope).href));
+  const current=await caches.open(CACHE);
+  for(const key of old.reverse()){
+    const prior=await caches.open(key);
+    for(const req of await prior.keys()){
+      if(!art.has(req.url)||await current.match(req))continue;
+      const response=await prior.match(req);
+      if(response?.ok)await current.put(req,response);
+    }
+    await caches.delete(key);
+  }
+}
 self.addEventListener('activate', (e) => {
-  e.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE && /^times-quest-v\d+$/.test(k)).map((k) => caches.delete(k)))
-    ).then(() => self.clients.claim())
-  );
+  e.waitUntil(retireReleases().catch(()=>{}).then(()=>self.clients.claim()));
 });
 
 self.addEventListener('fetch', (e) => {

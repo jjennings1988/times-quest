@@ -436,9 +436,9 @@ async function boot(saveObj, seededStorage={}) {
      `${coreBytes} bytes across ${corePaths.length} entries`);
   ok('optional art warms after the compact service-worker installation in failure-safe batches',
      swSource.includes('warmOptionalCache') && swSource.includes('Promise.allSettled(batch.map') && swSource.includes("type === 'WARM_OPTIONAL'"));
-  const swInstallBlock=swSource.slice(swSource.indexOf("addEventListener('install'"),swSource.indexOf('async function warmOptionalCache'));
+  const swInstallBlock=swSource.slice(swSource.indexOf('async function refreshShell'),swSource.indexOf('async function warmOptionalCache'));
   ok('large optional artwork no longer blocks first service-worker install',
-     swInstallBlock.includes('c.addAll(CORE)') && !swInstallBlock.includes('OPTIONAL'));
+     swInstallBlock.includes('cache.addAll(paths.map(fresh))') && !swInstallBlock.includes('OPTIONAL'));
   ok('legacy recovery catalog retains every Batch 1 asset', Object.keys(batch1).every(n=>swSource.includes(`./art/camp/${n}`)));
   ok('legacy recovery catalog retains every Batch 2 asset', Object.keys(batch2).every(n=>swSource.includes(`./art/camp/${n}`)));
   ok('legacy recovery catalog retains every Batch 3 asset', Object.keys(batch3).every(n=>swSource.includes(`./art/camp/${n}`)));
@@ -1209,8 +1209,8 @@ async function boot(saveObj, seededStorage={}) {
      source.includes('syncAppViewportHeight') && source.includes('--app-height') && source.includes('display-mode: standalone'));
   ok('camp dock and sheet share the corrected bottom safe-area anchor',
      source.includes('bottom:max(4px,var(--safe-bottom))') && source.includes('bottom:calc(max(4px,var(--safe-bottom)) + 70px)'));
-  ok('service-worker updates wait for the explicit in-app update action',
-     sw.includes("type === 'SKIP_WAITING'") && sw.indexOf('self.skipWaiting()')>sw.indexOf("addEventListener('message'") && source.includes('applyAppUpdate'));
+  ok('activation waits for a safe point requested by the game',
+     sw.includes("type === 'SKIP_WAITING'") && sw.indexOf('self.skipWaiting()')>sw.indexOf("addEventListener('message'") && source.includes('AppUpdates.apply()'));
   ok('system reduced motion controls JS motion as well as CSS animation',
      source.includes('prefersReducedMotion()') && source.includes('@media (prefers-reduced-motion: reduce)'));
 

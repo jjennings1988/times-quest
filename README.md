@@ -600,18 +600,24 @@ Connected to Netlify via GitHub. Pushes to `main` deploy automatically.
 
 ## Updating the game — read before you push
 
-The service worker caches the app shell aggressively so it works offline. A new
-cache version downloads in the background; the map then shows an explicit
-**Update** action so the app never reloads a child in the middle of a round.
+Times Quest checks at launch, when the app returns to the foreground and when
+the connection comes back. A completed update can restart the game on the title
+screen after a successful save. During play it waits for a return to the title
+or an explicit **Update** in Quest Notes or **Update now** in Parents.
 
-Whenever you change anything in `public/`, bump the cache name in `sw.js`:
+In **Parents → App updates**, check for a release or repair the current build.
+Repair fetches fresh game and 3D camp files as a batch, then clears generated
+map paper so the game can redraw it. Profiles and saves stay in place.
+For a Home Screen copy on an older release, open that copy online and use
+**Quest Notes → Update** once. Avoid deleting the app or clearing site data.
 
-```js
-const CACHE = 'times-quest-v2';   // → 'times-quest-v3'
-```
-
-That single line is what triggers installed devices to fetch the new files.
-Forgetting it is the most common reason a deployed update does not appear.
+For each public release, increment the number in both `public/sw.js`
+(`times-quest-vNNN`) and the `app-build` meta tag in `public/index.html`
+(`vNNN`). Run `npm test` before publishing. The installer checks the two
+identifiers match. Verify the deployed title screen and hosted `sw.js`
+show the intended build. A local edit alone cannot update installed devices.
+Give changed optional artwork a new URL so previously downloaded files
+can remain available offline across releases.
 
 If a new file is required for the first offline screen, add it to `CORE` in
 `sw.js`. Add other artwork to `OPTIONAL`; the app warms those files in small,

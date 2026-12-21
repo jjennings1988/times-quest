@@ -3,7 +3,7 @@ const AppUpdates=(()=>{
   const build=document.querySelector('meta[name="app-build"]').content;
   const sw=navigator.serviceWorker;
   let registration,checking,installing,busy=false,restart=false,notice='',activationTimer;
-  const waiting=()=>registration?.waiting;
+  const waiting=()=>registration?.active&&registration.waiting;
   const ready=()=>restart||!!waiting();
   const onHome=()=>$('screen-title').classList.contains('active');
   function safe(manual){
@@ -112,25 +112,33 @@ const AppUpdates=(()=>{
     if(!sw||busy)return;
     if(checking)return checking;
     if(ready()){offer();return;}
-    if(!navigator.onLine){report('Offline. Connect to check for updates.');return;}
+    if(!navigator.onLine){
+      // A release may have finished downloading just before the app closed.
+      if(!registration){
+        try{const local=await sw.getRegistration();if(local?.waiting&&local.active){observe(local);offer();return;}}catch{}
+      }
+      report('Offline. Connect to check for updates.');return;
+    }
     checking=(async()=>{
       try{
         if(!registration){
-          registration=await sw.register('./sw.js',{updateViaCache:'none'});
-          registration.addEventListener('updatefound',()=>watch(registration.installing));
-          sw.ready.then(reg=>setTimeout(()=>{if(state)reg.active?.postMessage({type:'WARM_REALM',family:currentFamily()});},1500));
-          // An older document may have been restored from the browser cache.
-          if(sw.controller)controllerChanged();
+          observe(await sw.register('./sw.js',{updateViaCache:'none'}));
         }
         if(!registration.installing&&!waiting())await registration.update();
         if(registration.installing)watch(registration.installing);
         else if(ready())offer();
-        else if(!busy)report('Build '+build+' is up to date.');
+        else if(!busy)report('Your game is up to date.');
       }catch{if(!busy)report('Could not check for updates. Check your connection and try again.');}
     })();
     if(!busy&&!installing)report('Checking for updates…');
     await checking;
     checking=null;render();
+  }
+  function observe(reg){
+    registration=reg;
+    reg.addEventListener('updatefound',()=>watch(reg.installing));
+    sw.ready.then(ready=>setTimeout(()=>{if(state)ready.active?.postMessage({type:'WARM_REALM',family:currentFamily()});},1500));
+    if(sw.controller)controllerChanged();
   }
   async function repair(){
     if(!sw||busy||checking||installing||!safe(true))return;
@@ -152,7 +160,8 @@ const AppUpdates=(()=>{
   function start(){
     if(!sw)return;
     sw.addEventListener('controllerchange',controllerChanged);
-    window.addEventListener('load',check);
+    // Do not wait for the illustrated title, web fonts or other artwork.
+    document.addEventListener('DOMContentLoaded',check,{once:true});
     window.addEventListener('online',check);
     window.addEventListener('offline',()=>{if(!busy&&!ready())report('Offline. Connect to check for updates.');});
     window.addEventListener('pageshow',e=>{if(e.persisted)check();});

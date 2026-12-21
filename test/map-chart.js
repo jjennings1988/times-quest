@@ -138,7 +138,7 @@ check('in pencil the ink is hidden and the living layer is graphite, but the nig
 check('paint version is a positive integer',Number.isInteger(CP.VERSION)&&CP.VERSION>0);
 const sw=fs.readFileSync(path.join(__dirname,'..','public','sw.js'),'utf8'),core=sw.match(/const CORE = \[([\s\S]*?)\];/)[1];
 check('every chart file is cached for offline play',['chart-world.js','chart-paint.js','chart-landmarks.js','chart-worker.js','map-chart.js','map-chart.css'].every(f=>core.includes(`./${f}`)));
-check('app updates keep the painted chart cache',/k !== 'tq-chart'/.test(sw));
+check('app updates clean up only previous Times Quest releases',sw.includes('/^times-quest-v\\d+$/.test(k)'));
 check('new profiles get the Living Atlas with a Parents switch and painted fallback',/chartMap:\s*true/.test(html)&&html.includes("toggleSetting('chartMap')")&&html.includes('MapChart.supported()'));
 // 0.39: a complete hand-crafted map.
 const CB=require('../public/chart-bake');

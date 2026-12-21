@@ -405,8 +405,11 @@ inset simulation does not establish the actual inset values reported by iOS.
 1. Load the app online once, including Map, one Realm, Field Guide, and Camp.
 2. Enable airplane mode and relaunch the installed app.
 3. Confirm the map, visited realm art, keypad, lessons, and previously loaded camp work. Full optional artwork requires Parents → Download all adventure artwork before disconnecting; confirm progress, completion, and retry after interruption.
-4. Reconnect, deploy a test build with a new service-worker cache number, and confirm the in-app “update ready” card appears.
-5. Finish or leave the active round, tap **Update**, and confirm the new build loads once while profiles, progress, and camp placement remain intact.
+4. While a test device has a partially typed quiz answer, make a newer test release available with matching HTML and worker build numbers. Return the app to the foreground. The answer should remain. Repeat with camp open.
+5. Finish or leave the round. Check **Quest Notes → Update** and **Parents → App updates**. Return to the title screen and confirm one automatic reload, the new build number, and unchanged explorer, progress and camp placement.
+6. Reopen the installed app offline. Check a previously downloaded realm and camp. Reconnect and use **Check for updates**. The status should identify whether a newer release is ready.
+7. In a test profile, interrupt **Repair app** during the download. Confirm the game still launches offline. Retry online and confirm the map redraws, the app restarts once and all climbers remain.
+8. With a save error outstanding, check that a pending update waits until progress is saved. On a device still running the older manual flow, use **Quest Notes → Update** once to reach the automatic updater.
 
 ## Five-session child observation log
 

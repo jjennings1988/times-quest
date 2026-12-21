@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="app-build" content="v128">
+<meta name="app-build" content="v129">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Times Quest: The Climb to Mount Twelve</title>
 <meta name="theme-color" content="#1A1538">
@@ -128,6 +128,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,[role="button"]:
 .update-tools .repair{background:#e6e2f4;color:#30274d;box-shadow:0 4px #c9c3dc}
 .update-tools h3 small{color:#426356;font:800 13px var(--body)}
 .update-tools [role=status]{margin-top:8px;font-weight:800;color:#2f5a50}
+#parent-body .card button[onclick="showTitle()"]{margin-bottom:10px}
 .title-build{display:block;margin:14px auto 0;font:700 12px/1.5 var(--body);color:#ffefcb}
 
 /* ---------- bottom nav ---------- */
@@ -3263,7 +3264,7 @@ function storageNote(){
   const days=state.lastBackupAt?Math.floor((Date.now()-Date.parse(state.lastBackupAt))/864e5):null;
   return `<p class="storage-note warn">Browsers can clear saves for websites that go unused for a while, especially Safari on iPhone and iPad. Add Times Quest to the Home Screen, and download a family backup${days===null?'':days>14?` (the last one was ${days} days ago)`:''}.</p>`;
 }
-async function refreshDeviceCheck(){const host=$('device-check-summary');if(!host||!window.DeviceCheck)return null;const r=await DeviceCheck.report({version:APP_VERSION});host.innerHTML=DeviceCheck.summary(r);return r;}
+async function refreshDeviceCheck(){const host=$('device-check-summary');if(!host||!window.DeviceCheck)return null;const r=await DeviceCheck.report({version:APP_VERSION+' · '+AppUpdates.build});host.innerHTML=DeviceCheck.summary(r);return r;}
 async function copyDeviceCheck(){const r=await refreshDeviceCheck();if(!r)return;try{await navigator.clipboard.writeText(JSON.stringify(r,null,2));toast('Device report copied');}catch(e){toast('Copy is not available here. The report is shown on screen.');}}
 /* A light grown-up check keeps children out of backups and profile tools. It is not security. */
 let parentUnlocked=false,parentGateQuestion=null;
@@ -3327,7 +3328,7 @@ function renderParent(){
     <div class="card"><h3>${icon('target')} Suggested next session</h3><p>${plan}</p></div>
     <section class="card update-tools" aria-labelledby="app-update-heading">
       <h3 id="app-update-heading">App updates <small>· Build ${AppUpdates.build}</small></h3>
-      <p>Updates install on the title screen. Repair downloads fresh game files and rebuilds the map. Your explorers, progress and camp stay on this device.</p>
+      <p>Updates install on the title screen. Repair refreshes the game and camp files, then redraws the map. Your explorers and progress stay on this device.</p>
       <p role="status" id="app-update-status"></p>
       <div class="btn-row">
         <button class="btn small" id="app-update-check" onclick="AppUpdates.checkOrApply()">Check for updates</button>
