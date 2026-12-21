@@ -21,7 +21,7 @@
     el=document.createElement('div');el.className='chart-root';
     // The sheet reaches up past the land into the blank margin above it; clouds and mist stay over the land.
     el.style.top=`${-CW.TOP/CW.H*100}%`;
-    el.innerHTML=`<canvas class="chart-pencil"></canvas><canvas class="chart-ink"></canvas><svg class="chart-live" viewBox="0 ${-CW.TOP} ${CW.W} ${CW.H+CW.TOP}" preserveAspectRatio="none" aria-hidden="true"></svg><div class="chart-area" style="top:${CW.TOP/(CW.H+CW.TOP)*100}%"><i class="chart-cloud c0"></i><i class="chart-cloud c1"></i><i class="chart-cloud c2"></i><i class="chart-mist m0"></i><i class="chart-mist m1"></i><i class="chart-mist m2"></i></div>`;
+    el.innerHTML=`<canvas class="chart-pencil"></canvas><canvas class="chart-ink"></canvas><div class="chart-prints" aria-hidden="true"></div><svg class="chart-live" viewBox="0 ${-CW.TOP} ${CW.W} ${CW.H+CW.TOP}" preserveAspectRatio="none" aria-hidden="true"></svg><div class="chart-area" style="top:${CW.TOP/(CW.H+CW.TOP)*100}%"><i class="chart-cloud c0"></i><i class="chart-cloud c1"></i><i class="chart-cloud c2"></i><i class="chart-mist m0"></i><i class="chart-mist m1"></i><i class="chart-mist m2"></i></div>`;
     return el;
   }
 
@@ -108,6 +108,61 @@
     }catch(e){if(!stale())setBaked(false);console.warn('Chart bake',e);}
   }
 
+  // Landmark prints live only for this rendering session. A change to one
+  // family replaces one small canvas, without repainting the country around it.
+  const prints=new Map();
+  let printRun=0,settle=0,needsPrint=false;
+  function printLandmarks(r,data,fresh){
+    if(!CB?.impression)return;
+    const run=++printRun,cancelled=()=>run!==printRun||el!==r;
+    clearTimeout(settle);
+    const layer=r.querySelector('.chart-prints'),svg=r.querySelector('.chart-live');
+    const defs=Array.from(svg.querySelectorAll('.cl-world>defs'),d=>d.outerHTML).join('');
+    layer.replaceChildren();
+    // A returning player warms the map behind the title screen. SVG bounds
+    // are unavailable there, or if the player leaves during a print run.
+    needsPrint=!r.getClientRects().length;
+    if(needsPrint)return;
+    const queue=[],revealing=[];
+    function place(node,patch){
+      const {canvas,x,y,W,H}=patch;
+      const stage=node.getAttribute('class').match(/\bs[0-4]\b/)?.[0];
+      canvas.className='chart-print '+(stage||'');
+      canvas.dataset.print=node.getAttribute('class').split(' ')[1]||node.getAttribute('class');
+      canvas.style.cssText=`left:${100*x/CW.W}%;top:${100*(y+CW.TOP)/(CW.H+CW.TOP)}%;width:${100*W/CW.W}%;height:${100*H/(CW.H+CW.TOP)}%`;
+      layer.append(canvas);
+      node.classList.add('printed');
+    }
+    const focus=r.closest('.map-world')?.querySelector('.here .atlas-stop')?.dataset.family;
+    for(const node of svg.querySelectorAll('.cl-realm,.cl-camp,.atlas-observatory')){
+      node.classList.remove('printed');
+      const f=node.getAttribute('class').match(/\bcl-r(\d+)\b/)?.[1];
+      const id=f??(node.classList.contains('cl-camp')?'camp':'peak');
+      const key=f!=null?data.stages?.[f]|0:JSON.stringify(id==='camp'?data.camp:[data.lore?.allRestored,data.lore?.summitDone]);
+      const saved=prints.get(id);
+      const item={node,id,key,seed:f!=null?71+Number(f):id==='camp'?89:90};
+      if(fresh[f])revealing.push(item);
+      else if(saved&&saved.key===key)place(node,saved);
+      else if(f&&f===focus)queue.unshift(item);
+      else queue.push(item);
+    }
+    async function draw(items){
+      for(const {id,node,key,seed} of items){
+        if(cancelled())return;
+        if(!r.getClientRects().length){needsPrint=true;return;}
+        try{
+          const patch=await CB.impression({node,defs,seed,makeCanvas,cancelled});
+          if(cancelled())return;
+          if(!patch)continue;
+          prints.set(id,{...patch,key});place(node,patch);
+        }catch(e){console.warn('Landmark print',id,e);}
+      }
+    }
+    // Let the original masonry animation finish before replacing its strokes.
+    if(revealing.length)settle=setTimeout(()=>draw(revealing),3100);
+    draw(queue);
+  }
+
   /* ---------- ink and the living layer ---------- */
   function readSeen(profile){try{return JSON.parse(localStorage.getItem('tq-chart-seen:'+profile)||'null');}catch(e){return null;}}
   function writeSeen(profile,stages){try{localStorage.setItem('tq-chart-seen:'+profile,JSON.stringify(stages));}catch(e){}}
@@ -136,17 +191,26 @@
       if(seen&&!data.calm)for(const f of Object.keys(stages)){const was=seen[f]|0,now=stages[f]|0;if(now>was){fresh[f]=true;if(!grow||now>=3)grow={family:+f,from:CL.INK_RADIUS[was]||0};}}
       const land=CL.markup(null,stages,{fresh,all,camp:data.camp,calm:!!data.calm});
       r.querySelector('.chart-live').innerHTML=`<style>${CB?CB.LIVE_CSS:''}</style><g class="cl-world">${land}</g>`+(CLO?CLO.markup(data.lore):'');
-      bakeWant={key:hash(land),markup:land};setBaked(!!bakedKey);bakeNow();
+      if(!bakeWant){
+        const paper=CL.markup(null,{},{calm:true,paperOnly:true});
+        bakeWant={key:hash(paper),markup:paper};
+      }
+      setBaked(!!bakedKey);bakeNow();
       glow.innerHTML=CL.glowMarkup(stages,root.ChartRealms?.glows);
       if(grow){applyMask(Object.assign({},stages,{[grow.family]:seen[grow.family]|0}),false);pending={...grow,stages,all};}
       else{pending=null;applyMask(stages,all);}
+      printLandmarks(r,data,fresh);
       writeSeen(data.profile,stages);
+    }else if(needsPrint){
+      printLandmarks(r,data,{});
     }
     ensureBase(host);if(pending)startGrow();
   }
   // After zooming, draw the chart at a finer resolution if the map is now much larger.
   function refresh(){if(el&&el.parentNode)ensureBase(el.parentNode);}
-  function release(){if(!el)return;cancelAnimationFrame(raf);el.remove();el=null;document.querySelector('.chart-loading')?.remove();if(glow){glow.remove();glow=null;}base={scale:0,loading:null};layerKey='';pending=null;plain=null;bakedKey='';bakeWant=null;bakeRun++;}
+  function release(){if(!el)return;
+    printRun++;clearTimeout(settle);prints.clear();
+    cancelAnimationFrame(raf);el.remove();el=null;document.querySelector('.chart-loading')?.remove();if(glow){glow.remove();glow=null;}base={scale:0,loading:null};layerKey='';pending=null;plain=null;bakedKey='';bakeWant=null;bakeRun++;}
 
   // The second sheet shares the painter and offline cache, never its profile-specific ink.
   async function riverPaper(scale){

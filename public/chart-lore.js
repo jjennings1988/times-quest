@@ -16,8 +16,8 @@
     const total=len[len.length-1],at=d=>{let i=len.findIndex(v=>v>=d);if(i<1)i=1;const t=(d-len[i-1])/(len[i]-len[i-1]||1),a=path[i-1],b=path[i];return{x:a[0]+(b[0]-a[0])*t,y:a[1]+(b[1]-a[1])*t,an:Math.atan2(b[1]-a[1],b[0]-a[0])};};
     // Where a milestone would stand in water (at a bridge or ford), walk it along the road to dry ground.
     const out=[];for(let k=0;k<13;k++){const d0=total*(.16+.72*k/12);let spot=null;
-      for(const shift of[0,8,-8,16,-16,24,-24,32,-32,40]){const p=at(Math.max(total*.08,Math.min(total*.94,d0+shift))),nx=-Math.sin(p.an),ny=Math.cos(p.an);
-        for(const side of[ny<0?-1:1,ny<0?1:-1]){const x=p.x+nx*6*side,y=p.y+ny*6*side;if(!wet(x,y)){spot=[x,y];break;}}if(spot)break;}
+      for(const shift of[0,8,-8,16,-16,24,-24,32,-32,40,-40,48,-48,56,-56,64,-64]){const p=at(Math.max(total*.08,Math.min(total*.94,d0+shift))),nx=-Math.sin(p.an),ny=Math.cos(p.an);
+        for(const side of[ny<0?-1:1,ny<0?1:-1]){const x=p.x+nx*6*side,y=p.y+ny*6*side;if(!wet(x,y)&&!CW.onGround(x,y,3,4)&&out.every(([a,b])=>Math.hypot(x-a,y-b)>4)){spot=[x,y];break;}}if(spot)break;}
       if(!spot){const p=at(d0);spot=[p.x,p.y];}out.push([f1(spot[0]),f1(spot[1])]);}
     return out;});
 

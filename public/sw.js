@@ -1,11 +1,13 @@
 /* Times Quest service worker — offline-first app shell */
-const CACHE = 'times-quest-v125';
+const CACHE = 'times-quest-v128';
+const BUILD = CACHE.slice('times-quest-'.length);
 const SQUARESTONE_ART=['landscape','ruins','foundation','walls','restored','celebrated'].map(name=>`./art/realm/squarestone/${name}-v1.webp`);
 const PAINTED_REALM_ART=Object.fromEntries(Array.from({length:13},(_,f)=>[f,f===4?[]:['ruins','foundation','walls','restored','celebrated','landscape'].map(stage=>`./art/realm/scenes/x${f}/${stage}-${stage==='landscape'?'v1':'v2'}.webp`)]));
 const CAMP_3D = ['./camp-v2-scene.js','./camp-world-details.js','./camp-ink.js','./vendor/three/three.module.min.js','./vendor/three/three.core.min.js'];
 const CORE = [
   './',
   './index.html',
+  './app-updates.js',
   './camp-v2.js',
   './camp-recovery.js',
   './camp-guide.js',
@@ -286,11 +288,23 @@ const OPTIONAL = [
   './art/camp/camp-trophy-summit.png',
 ].filter((path) => !CORE.includes(path) && !path.startsWith('./art/camp/')); // Legacy art loads only when a keepsake is viewed.
 
+// addAll commits the batch only if every download succeeds. Bypass the HTTP
+// cache as well as the old worker's cache, including on Home Screen launches.
+async function refreshShell(repair=false) {
+  const cache=await caches.open(CACHE);
+  const fresh=path=>new Request(new URL(path,self.registration.scope),{cache:'reload'});
+  if(repair){
+    // Never put a different deployment in the running build's cache.
+    const res=await fetch(fresh('./index.html'));
+    if(!res.ok||!(await res.text()).includes(`name="app-build" content="${BUILD}"`))throw Error('Check for updates first');
+  }
+  const includeCamp=repair||await caches.match('./camp-v2-scene.js');
+  const paths=includeCamp?CORE.concat(CAMP_3D):CORE;
+  await cache.addAll(paths.map(fresh));
+  if(repair)await caches.delete('tq-chart'); // Regenerated map paper only.
+}
 self.addEventListener('install', (e) => {
-  // Make the app usable as soon as the compact shell is ready. The larger art
-  // library warms in small batches after first paint instead of competing with
-  // startup for bandwidth and memory.
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)));
+  e.waitUntil(refreshShell());
 });
 
 async function warmOptionalCache(source) {
@@ -307,7 +321,22 @@ async function warmOptionalCache(source) {
 }
 
 self.addEventListener('message', (e) => {
-  if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting();
+  if(e.data?.type==='GET_BUILD')e.ports[0]?.postMessage({build:BUILD});
+  if(e.data?.type==='REPAIR_APP'){
+    const reply=e.ports[0];
+    if(reply)e.waitUntil(refreshShell(true).then(()=>reply.postMessage({ok:true}),()=>reply.postMessage({ok:false})));
+  }
+  // On a first visit the map can load before this worker controls the tab.
+  // Keep just the portraits on that map, without delaying shell installation.
+  if(e.data?.type==='WARM_MAP'){
+    const paths=Array.from({length:13},(_,f)=>`./art/realm/pet-${f}.png`);
+    const avatar=e.data.avatar;
+    if(Number.isInteger(avatar)&&avatar>=0&&avatar<19)paths.unshift(`./art/avatar/profile-${avatar+1}.png`);
+    e.waitUntil(caches.open(CACHE).then(cache=>Promise.allSettled(paths.map(async path=>{
+      if(!await cache.match(path))await cache.add(path);
+    }))));
+  }
+  if (e.data && e.data.type === 'SKIP_WAITING') e.waitUntil(self.skipWaiting());
   if (e.data && e.data.type === 'WARM_OPTIONAL') e.waitUntil(warmOptionalCache(e.source));
   if(e.data?.type==='WARM_REALM'&&Number.isInteger(e.data.family)&&e.data.family>=0&&e.data.family<=12){
     const f=e.data.family,assets=[`./art/realm/pet-${f}.png`,`./art/boss/boss-${f}.png`,`./art/battle/bg-battle-x${f}-portrait.webp`];
@@ -321,7 +350,7 @@ self.addEventListener('message', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE && k !== 'tq-chart').map((k) => caches.delete(k)))
+      Promise.all(keys.filter((k) => k !== CACHE && /^times-quest-v\d+$/.test(k)).map((k) => caches.delete(k)))
     ).then(() => self.clients.claim())
   );
 });
@@ -330,9 +359,12 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
 
   // App shell + same-origin: cache-first, fall back to network, then to cached index for navigations
-  if (url.origin === location.origin) {
+  if (url.origin === location.origin && e.request.method==='GET') {
+    // Ignore tracking/query parameters on the two entry points. Never mix a
+    // waiting release's HTML with scripts from the active release.
+    const entry=e.request.mode==='navigate'&&['./','./index.html'].some(path=>new URL(path,self.registration.scope).pathname===url.pathname);
     e.respondWith(
-      caches.match(e.request).then((hit) =>
+      caches.match(entry?'./index.html':e.request,{cacheName:CACHE}).then((hit) =>
         hit ||
         fetch(e.request).then((res) => {
           // Do not poison the offline cache with expected 404s for art batches
@@ -342,7 +374,7 @@ self.addEventListener('fetch', (e) => {
             caches.open(CACHE).then((c) => c.put(e.request, copy));
           }
           return res;
-        }).catch(() => (e.request.mode === 'navigate' ? caches.match('./index.html') : Response.error()))
+        }).catch(() => (e.request.mode === 'navigate' ? caches.match('./index.html',{cacheName:CACHE}) : Response.error()))
       )
     );
     return;

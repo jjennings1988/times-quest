@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<meta name="app-build" content="v128">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Times Quest: The Climb to Mount Twelve</title>
 <meta name="theme-color" content="#1A1538">
@@ -122,6 +123,12 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,[role="button"]:
 .btn:disabled{opacity:.45;pointer-events:none}
 .btn-row{display:flex;gap:10px}
 .btn-row .btn{flex:1}
+.update-tools .btn-row{margin:12px 0 6px;flex-wrap:wrap}
+.update-tools .btn{min-height:44px;flex:1 1 135px}
+.update-tools .repair{background:#e6e2f4;color:#30274d;box-shadow:0 4px #c9c3dc}
+.update-tools h3 small{color:#426356;font:800 13px var(--body)}
+.update-tools [role=status]{margin-top:8px;font-weight:800;color:#2f5a50}
+.title-build{display:block;margin:14px auto 0;font:700 12px/1.5 var(--body);color:#ffefcb}
 
 /* ---------- bottom nav ---------- */
 #nav{
@@ -950,7 +957,7 @@ body.reduce-motion .camp-viewport{scroll-snap-type:none}
         <div class="daily-quest" id="update-banner" style="display:none" role="status" aria-live="polite">
           <span class="em" data-icon="repeat"></span>
           <div style="flex:1"><div class="t">A new quest update is ready</div><div class="s">Reload when the climber is between rounds.</div></div>
-          <button class="btn gold small" style="width:auto" onclick="applyAppUpdate()">Update</button>
+          <button class="btn gold small" style="width:auto" onclick="AppUpdates.apply()">Update</button>
         </div>
         <div class="daily-quest" id="daily-quest">
           <span class="em">📜</span>
@@ -1121,6 +1128,7 @@ body.reduce-motion .camp-viewport{scroll-snap-type:none}
 <script src="camp-goals.js"></script>
 <script src="camp-recovery.js"></script>
 <script src="journey-ui.js"></script>
+<script src="app-updates.js"></script>
 <script src="opening.js"></script>
 <script src="guardian-chapters.js"></script>
 <script src="nine-lesson.js"></script>
@@ -2049,7 +2057,10 @@ function updateChips(){
   $('streak-count').textContent = state.journey.days.filter(d=>dayDistance(d)>=0&&dayDistance(d)<7).length;
   $('streak-count').parentElement.setAttribute('aria-label','Learning visits this week; no streak to lose');
   const avatar=$('map-profile-avatar'),p=profileById();
-  if(avatar&&p){ avatar.src=profileAvatar(p); avatar.alt=`${p.name} profile`; }
+  if(avatar&&p){
+    avatar.onerror=()=>{avatar.onerror=null;avatar.src='art/climber.png';};
+    avatar.src=profileAvatar(p); avatar.alt=`${p.name} profile`;
+  }
 }
 function toast(msg){
   const t=$('toast'); t.textContent=msg; t.classList.add('show');
@@ -2267,10 +2278,16 @@ function mapRouteSvg(completedCount){
     const cls=state.realms[REALM_ORDER[i]].conquered?'complete':REALM_ORDER[i]===currentFamily()?'current':'';
     return `<path class="map-route-segment ${cls}" d="${d}"/>`;
   };
-  return `<svg class="map-route" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-hidden="true">${points.slice(0,-1).map((p,i)=>segment(p,points[i+1],i)).join('')}</svg>`;
+  const route=points.slice(0,-1).map((p,i)=>segment(p,points[i+1],i)).join('');
+  return `<svg class="map-route" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-hidden="true">${route}</svg>`;
 }
+let warmingMap=false;
 function renderMap(){
   const trail=$('map-trail');
+  if(!warmingMap&&navigator.serviceWorker?.ready){
+    warmingMap=true;
+    navigator.serviceWorker.ready.then(reg=>reg.active?.postMessage({type:'WARM_MAP',avatar:profileById()?.avatar??0}));
+  }
   const act=nextAction();
   $('continue-btn').innerHTML=`${icon(act.icon)}<span>${act.label}<small>${act.sub}</small></span>`;
   $('continue-skip').hidden=!act.offer;$('continue-skip').dataset.offer=act.offer||'';$('continue-skip').textContent=act.offer==='build'?'Keep learning':'Not today';
@@ -2334,7 +2351,7 @@ function renderMap(){
   $('dq-sub').textContent=state.questDone?'+10 gems earned.':q.s;
   $('daily-quest').classList.toggle('done',state.questDone);
   $('chest-banner').style.display = (state.chest && state.chestFrom!==todayStr()) ? 'flex':'none';
-  $('map-quest-toggle').classList.toggle('has-reward',!state.questDone || $('chest-banner').style.display==='flex');
+  $('map-quest-toggle').classList.toggle('has-reward',!state.questDone || $('chest-banner').style.display==='flex' || $('update-banner').style.display==='flex');
   // Center the current destination after laying out its label.
   setTimeout(()=>{
     const here=trail.querySelector('.here');
@@ -3308,6 +3325,15 @@ function renderParent(){
   $('parent-body').innerHTML=`
     <div class="card"><h3>${icon('parent')} Current player</h3><button class="btn ghost small" onclick="showTitle()">Title screen</button><p><b>${profileById()?escapeHtml(profileById().name):'Climber'}</b> has a separate map, camp, cards, gems, and settings.</p><button class="btn secondary small" style="margin-top:9px" onclick="openProfileChooser()">Switch or add player</button><button class="btn ghost small" onclick="editExplorer()">Change my explorer</button></div>
     <div class="card"><h3>${icon('target')} Suggested next session</h3><p>${plan}</p></div>
+    <section class="card update-tools" aria-labelledby="app-update-heading">
+      <h3 id="app-update-heading">App updates <small>· Build ${AppUpdates.build}</small></h3>
+      <p>Updates install on the title screen. Repair downloads fresh game files and rebuilds the map. Your explorers, progress and camp stay on this device.</p>
+      <p role="status" id="app-update-status"></p>
+      <div class="btn-row">
+        <button class="btn small" id="app-update-check" onclick="AppUpdates.checkOrApply()">Check for updates</button>
+        <button class="btn small repair" id="app-repair" onclick="AppUpdates.repair()">Repair app</button>
+      </div>
+    </section>
     <div class="card"><h3>${icon('repeat')} Retention across days</h3>
       <p>Facts return after gradually longer gaps. A miss shortens the gap so it is practiced again soon.</p>
       <div class="retention-grid"><div class="retention-stat"><strong>${retention.due}</strong><span>Due today</span></div><div class="retention-stat"><strong>${retention.soon}</strong><span>Due next 7 days</span></div><div class="retention-stat"><strong>${retention.secure}</strong><span>Recalled after 14+ days</span></div><div class="retention-stat"><strong>${retention.accuracy===null?'—':retention.accuracy+'%'}</strong><span>Recent independent retrieval</span></div></div>
@@ -3405,6 +3431,7 @@ function renderParent(){
       <p style="margin-top:10px;font-size:11px;color:#746b8f">Times Quest ${APP_VERSION} · save schema ${state.v}</p>
     </div>`;
   organizeParentPanels();
+  AppUpdates.render();
   refreshDeviceCheck();
 }
 function applyCalm(){
@@ -4465,35 +4492,8 @@ document.addEventListener('keydown',e=>{
   showTitle();
 })();
 
-/* ---------- PWA: service worker, explicit updates, and install button ---------- */
-let pendingWorker=null,reloadingForUpdate=false;
-function offerAppUpdate(worker){
-  pendingWorker=worker;
-  const banner=$('update-banner'); if(banner) banner.style.display='flex';
-  if($('map-quest-toggle')) $('map-quest-toggle').classList.add('has-reward');
-}
-async function applyAppUpdate(){
-  if(!pendingWorker) return;
-  if(quiz){toast('Finish or leave this round before updating');return;}
-  await flushProfileSave();
-  if(memoryFallback.size||quiz){toast('Keep the page open until your progress is saved.');return;}
-  reloadingForUpdate=true;
-  pendingWorker.postMessage({type:'SKIP_WAITING'});
-}
-if('serviceWorker' in navigator){
-  navigator.serviceWorker.addEventListener('controllerchange',()=>{ if(reloadingForUpdate) window.location.reload(); });
-  window.addEventListener('load',()=>{
-    navigator.serviceWorker.register('./sw.js').then(reg=>{
-      if(reg.waiting) offerAppUpdate(reg.waiting);
-      reg.addEventListener('updatefound',()=>{
-        const worker=reg.installing;
-        if(!worker) return;
-        worker.addEventListener('statechange',()=>{ if(worker.state==='installed'&&navigator.serviceWorker.controller) offerAppUpdate(worker); });
-      });
-      navigator.serviceWorker.ready.then(ready=>setTimeout(()=>ready.active&&state&&ready.active.postMessage({type:'WARM_REALM',family:currentFamily()}),1500));
-    }).catch(()=>{});
-  });
-}
+/* ---------- PWA: keep updates separate from the install prompt ---------- */
+AppUpdates.start();
 let installPrompt=null;
 window.addEventListener('beforeinstallprompt',(e)=>{
   e.preventDefault(); installPrompt=e;

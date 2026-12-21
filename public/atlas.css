@@ -64,7 +64,15 @@
 .charted .map-route-segment.current{stroke-width:3.6;stroke:#ffd359;opacity:1;stroke-dasharray:3 9;filter:drop-shadow(0 1px 1px #63390a)}
 .charted .cl-parchment ellipse{opacity:.22}
 .charted .cl-survey{display:none}
+.charted .chart-prints{position:absolute;inset:0;pointer-events:none}
+.chart-prints .chart-print{position:absolute;display:block}
+.chart-prints .s0{opacity:.82;filter:grayscale(1) sepia(.25)}
+.chart-prints :is(.s1,.s2){filter:grayscale(.35) sepia(.12)}
+.chart-root.pencil .chart-print{filter:grayscale(1) sepia(.18) contrast(.92)}
 .charted .cl-realm.s0{opacity:.88}
+.charted .chart-live :is(.cl-realm,.cl-camp,.atlas-observatory):not(.printed){opacity:.81;stroke-linejoin:round}
+.charted .chart-live .printed :is(.cl-moor,.cl-sail,.cl-banner,.cl-pennant,.cl-spin,.cl-spin-slow,.cl-spin-r,.cl-sails,.cl-storm){opacity:.83}
+.charted .chart-live .printed :is(.cl-moor,.cl-sail,.cl-spin-slow,.cl-storm,.cl-beacon){filter:sepia(.19) saturate(.86)}
 .charted .chart-root[data-marsh] .chart-mist{opacity:.23}
 .charted .chart-root[data-marsh="0"] .chart-mist{opacity:.55}
 .charted .cl-realm.s0{filter:grayscale(.9) sepia(.18)}
@@ -81,6 +89,10 @@
 .atlas-open .map-pad{padding-bottom:calc(215px + var(--safe-bottom))}
 @media(max-width:520px){
  .map-world.charted{--mw:115vw}
+ /* Leave the gate at Squarestone clear for taps beside Nine Ninja Temple. */
+ .atlas-stop[data-family="9"] .nm{display:block;max-width:6em;white-space:normal;text-align:center;text-wrap:balance}
+ .atlas-stop[data-family="9"] .atlas-name{padding-block:3px;line-height:1}
+ .atlas-open #map-trail .atlas-stop[data-family="9"] .atlas-stars{bottom:-4px}
  .charted .realm-node .atlas-stop{font-size:12px;letter-spacing:-.22px}
  .map-world.charted .camp-pin b{font-size:10px;padding:3px 4px}
  .atlas-open .map-pad{padding-bottom:calc(176px + var(--safe-bottom))}

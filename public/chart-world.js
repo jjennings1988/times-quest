@@ -33,17 +33,17 @@
     {id:'delta-e',pts:[[384,1640],[440,1700],[470,1760],[500,1830]],w:[7,10]},
     {id:'delta-w',pts:[[344,1690],[250,1716],[160,1760],[110,1830]],w:[6,9]},
     // Streams.
-    {id:'jungle-brook',pts:[[830,640],[780,660],[730,680],[670,686],[610,684],[556,690]],w:[3,6]},
-    {id:'tower-beck',pts:[[120,780],[196,826],[300,850],[400,860],[462,868]],w:[3,6]},
+    {id:'jungle-brook',pts:[[830,640],[786,656],[733,662],[712,707],[677,716],[641,703],[610,684],[556,690]],w:[3,6]},
+    {id:'tower-beck',pts:[[150,785],[152,804],[162,811],[168,825],[203,837],[300,850],[400,860],[462,868]],w:[3,6]},
     {id:'woods-brook',pts:[[800,1470],[740,1520],[690,1560],[620,1590],[520,1600],[418,1582]],w:[3,5]},
     {id:'desert-wash',pts:[[120,250],[210,280],[300,300],[390,330],[478,452]],w:[2,4]},
   ].map(r=>({...r,path:spline(r.pts,3)}));
   const LAKE={x:452,y:1134,rx:120,ry:64,name:'Sounding Lake'};
   // Water and wild (0.37): islands in the lake, springs where the streams rise, rapids, a weir, and where herds graze.
   const ISLANDS=[{x:500,y:1106,rx:14,ry:8,name:'Heron Isle'},{x:438,y:1094,rx:8,ry:5,name:'Otter Rock'}];
-  const SPRINGS=[{x:124,y:782,name:'Beck Head'},{x:800,y:1472,name:'Fern Spring'},{x:122,y:252,name:'Dry Spring'},{x:826,y:642,name:''}];
+  const SPRINGS=[{x:150,y:785,name:'Beck Head',labelX:66,labelY:802},{x:800,y:1472,name:'Fern Spring'},{x:122,y:252,name:'Dry Spring'},{x:826,y:642,name:''}];
   const RAPIDS={x:476,y:468,name:'The Churn'},WEIR={x:560,y:1465,name:'Lower Weir'};
-  const HERDS=[{x:500,y:1050,kind:'sheep',n:6},{x:640,y:1010,kind:'cattle',n:4},{x:220,y:1240,kind:'sheep',n:5},{x:596,y:915,kind:'cattle',n:3},{x:700,y:1130,kind:'sheep',n:5}];
+  const HERDS=[{x:500,y:1050,kind:'sheep',n:6},{x:640,y:1010,kind:'cattle',n:4},{x:269,y:1276,kind:'sheep',n:5},{x:596,y:915,kind:'cattle',n:3},{x:700,y:1130,kind:'sheep',n:5}];
 
   /* ---- The road between realms ----
      One segment per step of the adventure, in REALM_ORDER, ending at Mount Twelve.
@@ -51,13 +51,13 @@
   const ROUTE=[
     {name:'Fen Road',pts:[[268,1666],[330,1626],[390,1575],[437,1548],[500,1528],[560,1526],[605,1535]]},
     {name:'Woodland Way',pts:[[605,1535],[560,1508],[505,1490],[440,1466],[370,1440],[300,1420],[242,1406]]},
-    {name:'Crossing Road',pts:[[242,1406],[270,1380],[300,1340],[340,1300],[400,1290],[470,1278],[530,1276],[596,1277]]},
-    {name:'Lakeshore Path',pts:[[596,1277],[590,1240],[566,1236],[528,1216],[480,1228],[420,1232],[360,1215],[318,1178],[294,1149]],ferry:true},
+    {name:'Crossing Road',pts:[[242,1406],[270,1380],[300,1340],[340,1300],[400,1290],[448,1278],[469,1276],[531,1276],[554,1276],[596,1277]]},
+    {name:'Lakeshore Path',pts:[[596,1277],[590,1240],[566,1236],[528,1216],[480,1228],[420,1232],[351,1213],[308,1182],[294,1149]],ferry:true},
     {name:'Harbor Road',pts:[[294,1149],[276,1090],[262,1030],[240,970],[216,890]]},
     {name:'Canopy Road',pts:[[216,890],[300,915],[380,930],[446,930],[520,880],[590,810],[639,761]]},
     {name:'Jungle Steps',pts:[[639,761],[595,740],[545,728],[495,700],[460,660],[432,632]]},
-    {name:'Temple Way',pts:[[432,632],[360,612],[290,585],[235,560],[190,543]]},
-    {name:'Gear Road',pts:[[190,543],[270,535],[360,522],[420,510],[471,504],[530,500],[596,504]]},
+    {name:'Temple Way',pts:[[432,632],[386,625],[355,620],[299,616],[259,588],[235,560],[190,543]]},
+    {name:'Gear Road',pts:[[190,543],[248,528],[274,483],[301,453],[346,443],[400,454],[426,490],[443,504],[471,504],[530,500],[596,504]]},
     {name:'Dune Road',pts:[[596,504],[580,460],[556,420],[540,393],[500,372],[440,368],[370,372],[294,382]]},
     {name:'Frost Road',pts:[[294,382],[330,340],[380,310],[450,292],[520,280],[605,273]]},
     {name:'High Pass',pts:[[605,273],[550,250],[490,225],[430,205],[375,185],[328,169]],trail:true},
@@ -66,26 +66,38 @@
   const ROUTE_PATHS=ROUTE.map(r=>spline(r.pts,3));
   const routePaths=()=>ROUTE_PATHS.map(p=>p.map(q=>q.slice()));
   // Side roads: the east bank at Double River, past the cottage to the mill.
-  const SPURS=[[[640,1272],[680,1282],[744,1286],[800,1262],[866,1250]],[[744,1286],[748,1322],[748,1350]],
+  const SPURS=[[[596,1277],[663,1284],[681,1284],[743,1284],[759,1284],[800,1262],[866,1250]],[[759,1284],[762,1322],[748,1350]],
+    // Footpaths join the actual doors, stairs and ends of the boardwalks.
+    [[226,1627],[245,1636],[254,1656],[268,1666]],
+    [[605,1535],[658,1541],[700,1520]],
+    [[294,1149],[311,1133],[345,1134]],
+    [[216,890],[160,864],[138,841],[138,827],[116,815]],
+    [[639,761],[642,734],[650,715]],
+    [[596,504],[646,498],[696,471]],
+    [[294,382],[257,374],[228,361]],
+    [[605,273],[646,277],[690,270]],
+    [[232,155],[232,174]],
+    // A short paved approach runs up from Temple Way to Squarestone's steps.
+    [[355,620],[355,612],[355,604]],
     // From Ten City's drawbridge and the temple stair down to their realms.
-    [[152,1389],[170,1398],[204,1404],[242,1406]],[[154,492],[160,508],[176,528],[190,543]],
+    [[152,1398],[170,1407],[204,1408],[242,1406]],[[154,492],[160,508],[176,528],[190,543]],
     // Off the edge of the map: the Coast Road west from the Harbor Road, and the Salt Road west from the temple.
     [[266,1052],[210,1040],[150,1034],[80,1022],[0,1012]],[[176,530],[120,548],[60,556],[0,566]]];
   // Trails that leave the map through the mountains.
-  const EDGE_TRAILS=[[[328,169],[260,150],[190,128],[110,112],[0,96]]];
-  const EDGE_SIGNS=[{x:14,y:1004,text:'to the Coast Kingdoms',dir:-1},{x:14,y:558,text:'to the Salt Road',dir:-1},{x:14,y:90,text:'to the High Passes',dir:-1},{x:850,y:1242,text:'to the Sunrise Road',dir:1}];
+  const EDGE_TRAILS=[[[328,169],[270,175],[225,174],[155,157],[110,112],[0,96]]];
+  const EDGE_SIGNS=[{x:14,y:1004,text:'to the Coast Kingdoms',dir:-1},{x:14,y:558,text:'to the Salt Road',dir:-1},{x:14,y:90,text:'to the High Passes',dir:-1},{x:850,y:1243,angle:-8,text:'to the Sunrise Road',dir:1}];
   // Low hills that lift Ten City and the temple above the plain: [x, y, height, radius].
   const BUMPS=[[152,1338,.16,46],[154,452,.2,44],[150,812,.08,40]];
   // Villages and waystations along the road (Double River's hamlet lives with its landmark).
   const VILLAGES=[
-    {x:400,y:1458,w:15,h:10,d:8,wall:'timber',roof:'thatch',rc:'#c29a52',door:.2,shutter:'#4f7f86'},
-    {x:364,y:1452,w:14,h:9,d:8,wall:'plaster',roof:'tile',rc:'#b35e40',door:-.2,shutter:'#9c4a34',fence:true},
+    {x:421,y:1442,w:15,h:10,d:8,wall:'timber',roof:'thatch',rc:'#c29a52',door:.2,shutter:'#4f7f86'},
+    {x:344,y:1473,w:14,h:9,d:8,wall:'plaster',roof:'tile',rc:'#b35e40',door:-.2,shutter:'#9c4a34',fence:true},
     {x:404,y:960,w:15,h:10,d:8,wall:'stone',roof:'slate',rc:'#56707a',door:0,shutter:'#9c4a34'},
     {x:372,y:966,w:14,h:10,d:8,wall:'timber',roof:'tile',rc:'#a9543a',door:.25,shutter:'#6d8a4a',fence:true},
-    {x:318,y:612,w:14,h:10,d:8,wall:'stone',roof:'slate',rc:'#56707a',door:-.2,shutter:'#9c4a34'},
+    {x:343,y:653,w:14,h:10,d:8,wall:'stone',roof:'slate',rc:'#56707a',door:-.2,shutter:'#9c4a34'},
     {x:486,y:352,w:15,h:10,d:8,wall:'plaster',roof:'tile',rc:'#c07a4a',door:.2,shutter:'#2f8f8a'},
     {x:456,y:350,w:13,h:9,d:7,wall:'plaster',roof:'tile',rc:'#b86a45',door:-.2,shutter:'#2f8f8a'},
-    {x:522,y:262,w:14,h:10,d:8,wall:'stone',roof:'slate',rc:'#4e6470',door:0,shutter:'#9c4a34'},
+    {x:456,y:266,w:14,h:10,d:8,wall:'stone',roof:'slate',rc:'#4e6470',door:0,shutter:'#9c4a34'},
   ];
   const POOLS=(()=>{const R=rng(401),out=[];for(let i=0;i<46;i++){const x=40+R()*784,y=1620+R()*190,r=8+R()*26;if(Math.hypot(x-node(0).x,y-node(0).y)<70)continue;if(ROUTE_PATHS.some(p=>p.some(([px,py])=>Math.hypot(px-x,(py-y)*1.5)<r*1.5+12)))continue;out.push({x,y,r,s:R()*9});}return out;})();
 
@@ -182,20 +194,20 @@
       ferry:{a:[568,1238],b:[526,1214]},
       houses:[
         {x:404,y:1262,w:20,h:12,d:10,wall:'timber',roof:'tile',rc:'#b35e40',door:-.2,shutter:'#4f7f86',fence:true},
-        {x:444,y:1254,w:16,h:11,d:9,wall:'plaster',roof:'thatch',rc:'#c9a45a',door:.2,shutter:'#9c4a34'},
+        {x:439,y:1266,w:16,h:11,d:9,wall:'plaster',roof:'thatch',rc:'#c9a45a',door:.2,shutter:'#9c4a34'},
         {x:382,y:1330,w:17,h:11,d:9,wall:'stone',roof:'slate',rc:'#56707a',door:0,shutter:'#9c4a34'},
         {x:424,y:1338,w:19,h:12,d:10,wall:'timber',roof:'tile',rc:'#a9543a',door:.25,shutter:'#6d8a4a',fence:true},
-        {x:752,y:1250,w:15,h:10,d:8,wall:'plaster',roof:'tile',rc:'#b35e40',door:-.25,shutter:'#4f7f86'},
+        {x:766,y:1244,w:15,h:10,d:8,wall:'plaster',roof:'tile',rc:'#b35e40',door:-.25,shutter:'#4f7f86'},
       ],
       mill:{x:748,y:1352},boat:{x:497,y:1346},
-      clear:[[416,1296,58],[752,1250,20],[748,1352,24]],
+      clear:[[416,1296,58],[766,1244,20],[748,1352,24]],
     },
   };
 
   /* ---- A lived-in land (0.36): the places between the realms ----
      Settlements, working places and fields. Each is joined to the road by a lane. */
   const SETTLEMENTS=[
-    {id:'ashford',kind:'town',x:310,y:1010,name:'Ashford'},
+    {id:'ashford',kind:'town',x:310,y:1010,name:'Ashford',labelDy:-49},
     {id:'millbrook',kind:'village',x:345,y:885,name:'Millbrook'},
     {id:'stonecross',kind:'village',x:300,y:660,name:'Stonecross'},
     {id:'fernhollow',kind:'village',x:715,y:1640,name:'Fernhollow',labelDy:-40},
@@ -206,7 +218,7 @@
     {id:'eastmere',kind:'farm',x:760,y:1170,name:'Eastmere'},
     {id:'bells',kind:'inn',x:236,y:1086,name:'The Twelve Bells'},
     {id:'gear',kind:'inn',x:522,y:532,name:'The Crooked Gear'},
-    {id:'lantern',kind:'inn',x:392,y:1462,name:'The Fen Lantern'},
+    {id:'lantern',kind:'inn',x:386,y:1492,name:'The Fen Lantern'},
     {id:'beckmill',kind:'mill',x:372,y:870,name:'Beck Mill'},
     {id:'fernmill',kind:'mill',x:660,y:1582,name:'Fern Mill'},
     {id:'glimmer',kind:'mine',x:395,y:262,name:'Glimmer Mine'},
@@ -237,7 +249,9 @@
       default:return[];}}
   // Lanes: from each settlement to the nearest road it can reach without crossing water (found in build()).
   function findLanes(waterAt,SETTLEMENTS,ROUTE_PATHS,SPURS){const pts=[...ROUTE_PATHS.flat(),...SPURS.flatMap(s=>spline(s,3))];return SETTLEMENTS.filter(s=>!['fold','orchard','copse'].includes(s.kind)).map(s=>{
-    const near=pts.map(p=>[Math.hypot(p[0]-s.x,p[1]-s.y),p]).sort((a,b)=>a[0]-b[0]);if(near[0][0]<16)return null;
+    if(s.id==='camp'&&s.x===CAMP.x&&s.y===CAMP.y)return {id:s.id,path:[[170,1144],[134,1154],[104,1122],[112,1065],[139,1032]]};
+    const near=pts.map(p=>[Math.hypot(p[0]-s.x,p[1]-s.y),p]).sort((a,b)=>a[0]-b[0]);
+    if(near[0][0]<16)return null;
     for(const[d,p]of near.slice(0,500)){if(d>260)break;const mx=(s.x+p[0])/2+(p[1]-s.y)*.12,my=(s.y+p[1])/2-(p[0]-s.x)*.12,path=[[s.x,s.y+6],[mx,my],p];
       if(spline(path,3).every(([x,y])=>waterAt(x,y)<-1.5))return{id:s.id,path};}
     // No dry way: cross a brook (never the river) on a plank footbridge.
@@ -249,6 +263,25 @@
   // Where each realm's landmark stands (chart-realms.js): beside its realm, clear of the
   // realm button, its label and the climber. Double River's is in LANDMARKS above.
   const SITES={0:{x:152,y:1642,r:58},1:{x:700,y:1486,r:48},10:{x:152,y:1340,r:58},5:{x:348,y:1140,r:40},11:{x:150,y:815,r:52},3:{x:712,y:690,r:58},4:{x:355,y:562,r:38},9:{x:154,y:455,r:46},6:{x:702,y:452,r:62},12:{x:185,y:338,r:48},8:{x:690,y:245,r:44},7:{x:232,y:138,r:44}};
-  const api={TOP,W,H,G,POSITIONS,ORDER,NODES,RIVERS,LAKE,POOLS,BIOMES,ANCHORS,LANDMARKS,SITES,ROUTE,SPURS,VILLAGES,SETTLEMENTS,SETTLE_R,CAMP,FIELD_PATCHES,EDGE_TRAILS,EDGE_SIGNS,ISLANDS,SPRINGS,RAPIDS,WEIR,HERDS,buildingsFor,routePaths,build,buildSheet,rng,noise,spline,node};
+  // Projected silhouettes, including the depth of roofs. Widths taper from
+  // the ridgeline to the foot so the trees can still crowd the outer walls.
+  // [centre x, top, bottom, half-width at top, half-width at ground]
+  const GROUNDS=[
+    [152,1580,1699,39,81],[700,1381,1521,45,63],[152,1217,1400,64,89],
+    [500,1242,1303,39,40],[712,1250,1311,39,40],[748,1297,1357,24,17],
+    [367,1041,1176,39,53],[150,687,842,47,72],[712,583,729,69,80],
+    [355,456,605,46,72],[154,375,505,42,72],[702,363,474,50,64],
+    [185,249,345,40,66],[690,155,269,40,80],[232,48,162,56,74],
+    [170,1075,1147,32,43]
+  ];
+  function onGround(x,y,w=0,h=0){
+    for(const [cx,top,foot,a,b] of GROUNDS){
+      if(y<top||y-h>foot)continue;
+      const t=Math.max(0,Math.min(1,((a>b?y-h:y)-top)/(foot-top)));
+      if(Math.abs(x-cx)<a+(b-a)*t+w/2)return true;
+    }
+    return false;
+  }
+  const api={GROUNDS,onGround,TOP,W,H,G,POSITIONS,ORDER,NODES,RIVERS,LAKE,POOLS,BIOMES,ANCHORS,LANDMARKS,SITES,ROUTE,SPURS,VILLAGES,SETTLEMENTS,SETTLE_R,CAMP,FIELD_PATCHES,EDGE_TRAILS,EDGE_SIGNS,ISLANDS,SPRINGS,RAPIDS,WEIR,HERDS,buildingsFor,routePaths,build,buildSheet,rng,noise,spline,node};
   root.ChartWorld=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

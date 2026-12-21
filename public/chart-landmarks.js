@@ -30,7 +30,9 @@
     const L=-b.len/2,Rt=b.len/2,top=-12,spring=4,water=6,arches=[[-14,11],[14,11]],delay=x=>((x-L)/(Rt-L)*1.5+.4).toFixed(2);
     const archD=(c,r)=>`M${c-r} ${water} V${spring} A${r} ${r} 0 0 1 ${c+r} ${spring} V${water} Z`;
     let body=`M${L} ${top} H${Rt} V${water} H${L} Z`;for(const[c,r]of arches)body+=archD(c,r);
-    const id=`bclip${Math.round(b.x)}`;let s=`<g class="cl-bridge${fresh?' fresh':''}" transform="translate(${b.x} ${b.y})">`;
+    // The route follows the walking surface. Project the near wall toward
+    // the viewer, so road dots, wagons and walkers cross above the arches.
+    const id=`bclip${Math.round(b.x)}`;let s=`<g class="cl-bridge${fresh?' fresh':''}" transform="translate(${b.x} ${b.y+20})">`;
     if(stage===0){ // A ruin, sketched in graphite.
       for(const[x0,x1,hh]of[[L,L+6,-4],[-3,3,1],[Rt-6,Rt,-1]])for(let y=water;y>hh;y-=3)s+=`<rect x="${f1(x0+(R()-.5))}" y="${y-3}" width="${x1-x0}" height="3" class="cl-ruin"/>`;
       for(const[x,y,a]of[[-18,5,24],[10,6,-18],[-6,7,40]])s+=`<rect x="${x}" y="${y}" width="4" height="2.4" class="cl-ruin" transform="rotate(${a} ${x+2} ${y+1})"/>`;
@@ -44,14 +46,36 @@
     s+=`<g clip-path="url(#${id})">${st}</g>`;
     if(built){for(const[c,r]of arches){const n=Math.round(Math.PI*(r+1.6)/2.8);for(let i=0;i<n;i++){const a0=Math.PI+i*Math.PI/n,a1=a0+Math.PI/n,key=i===Math.floor(n/2),ro=r+(key?4.4:3.2),p=(a,rr)=>`${f1(c+Math.cos(a)*rr)},${f1(spring+Math.sin(a)*rr)}`;s+=`<polygon points="${p(a0,r)} ${p(a0,ro)} ${p(a1,ro)} ${p(a1,r)}" fill="${key?'#e6dbbd':i%2?'#c5b692':'#d3c6a4'}" class="cl-stone" style="--d:${delay(c+Math.cos((a0+a1)/2)*r)}s"/>`;}}
       s+=`<path d="${body}" fill="none" stroke="#3b2a1c" stroke-width=".8" fill-rule="evenodd"/>`;
+      // Cut stone paving, parapet coping, and the two wing walls fanning
+      // into the approaches. Leave a continuous lane between the gatehouses.
+      s+=`<path d="M${L-6} -24H${Rt+6}L${Rt} -16H${L}Z" fill="#d8bc88" stroke="#654936" stroke-width=".55"/>
+        <path d="M${L} -24H${Rt}M${L} -23H${Rt}" stroke="#efe2bd" stroke-width="1.1"/>`;
+      for(let x=L+1;x<Rt;x+=4)s+=`<path d="M${x} -23l-1 7" stroke="#795437" stroke-width=".38" opacity=".76"/>`;
+      for(const sign of [-1,1])s+=`<g transform="scale(${sign} 1) translate(${Rt} 0)">
+        <path d="M0 -15L10 -11V-7L0 4Z" fill="#a89676" stroke="#513927" stroke-width=".6"/>
+        <path d="M0 -15L10 -11M0 -11L8 -9M0 -7L6 -8M0 -3L4 -6" stroke="#665437" stroke-width=".55"/>
+        <path d="M0 -16L10 -12" stroke="#eee2bd" stroke-width="1.7"/>
+        <path d="M-9 7q6 2 11 0m-16 3q5 1 8 0" fill="none" stroke="#f6edca" stroke-width=".85"/></g>`;
       // Walkers cross behind the parapet.
-      s+=`<g class="cl-walkers">${[['#c0503a',0],['#3f6fb0',-4.2]].map(([c,d])=>`<g class="cl-walker" style="animation-delay:${d}s"><path d="M-1.8 -12 L-2.1 -17.4 Q0 -18.8 2.1 -17.4 L1.8 -12Z" fill="${c}" stroke="#3b2a1c" stroke-width=".4"/><circle cy="-19.8" r="1.7" fill="#f2cfa8" stroke="#3b2a1c" stroke-width=".4"/></g>`).join('')}</g>`;
+      s+=`<g class="cl-walkers" transform="translate(0 -7)">${[['#c0503a',0],['#3f6fb0',-4.2]].map(([c,d])=>`<g class="cl-walker" style="animation-delay:${d}s"><path d="M-1.8 -12 L-2.1 -17.4 Q0 -18.8 2.1 -17.4 L1.8 -12Z" fill="${c}" stroke="#3b2a1c" stroke-width=".4"/><circle cy="-19.8" r="1.7" fill="#f2cfa8" stroke="#3b2a1c" stroke-width=".4"/></g>`).join('')}</g>`;
       let pp='';for(let x=L;x<Rt;){const w=4.5+R()*2;pp+=`<rect x="${f1(x)}" y="-16.4" width="${f1(Math.min(w,Rt-x))}" height="4.4" fill="${CP.shade('#d9cdb0',(R()-.5)*.12)}" class="cl-stone" style="--d:${delay(x)}s"/>`;x+=w;}
       for(let x=L+5;x<Rt-3;x+=5)if(Math.abs(x)>3)pp+=`<path d="M${x-1} -12.6 V-14.6 A1 1 0 0 1 ${x+1} -14.6 V-12.6Z" fill="#33454a"/>`;
       pp+=`<rect x="${L-1.5}" y="-17.8" width="${Rt-L+3}" height="1.6" fill="#e6dcc2" stroke="#3b2a1c" stroke-width=".35"/>`;
       s+=pp;
-      const posts=[L,0,Rt];s+=`<g class="cl-lamps">${posts.map(x=>`<circle cx="${x}" cy="-27" r="10" fill="url(#clLamp)" class="cl-glow"/><rect x="${x-1.6}" y="-20" width="3.2" height="8" fill="#cbbd9c" stroke="#3b2a1c" stroke-width=".35"/><path d="M${x} -20 V-24.4" stroke="#2b1c10" stroke-width=".8"/><path d="M${x-1.7} -28.2 H${x+1.7} L${x+1.3} -24.6 H${x-1.3}Z" class="cl-lamp"/><path d="M${x-2.3} -28.2 L${x} -30.8 L${x+2.3} -28.2Z" fill="#2b1c10"/>`).join('')}</g>`;
-      if(stage>=4)s+=posts.map((x,i)=>`<g class="cl-banner" style="animation-delay:${-i*.7}s" transform="translate(${x} -30.8)"><path d="M0 0 V-9" stroke="#2b1c10" stroke-width=".6"/><path d="M0 -9 h7 l-1.6 2.6 l1.6 2.6 h-7z" fill="${i%2?'#e0b24a':'#2f8f8a'}" stroke="#3b2a1c" stroke-width=".35"/></g>`).join('')+`<path d="M${L} -30 Q${L/2} -24 0 -30 Q${Rt/2} -24 ${Rt} -30" fill="none" stroke="#3b2a1c" stroke-width=".35"/>${[...Array(8)].map((_,i)=>{const t=(i+.5)/8,x=L+(Rt-L)*t,y=-30+Math.sin(t*Math.PI*2)**2*5.4;return`<path d="M${f1(x-1.2)} ${f1(y)} h2.4 l-1.2 2.4z" fill="${i%2?'#e0b24a':'#2f8f8a'}"/>`;}).join('')}`;
+      // Paired copper-roofed gatehouses at the ends of each span.
+      for(const x of [L,Rt]){
+        s+=`<g class="atlas-gate" transform="translate(${x} -24)" stroke="#442e20" stroke-width=".6">
+          <path d="M-5 1V-19H5V1Z" fill="#edd3a2"/><path d="M1 1V-19H5V1Z" fill="#b4875d"/>
+          <path d="M-5 -4H5M-5 -10H5M-5 -15H5M1 -19V1" fill="none" stroke="#865a3b"/>
+          <path d="M-7 -18L0 -29L7 -18Z" fill="#225c58"/>
+          <path d="M0 -29L7 -18H3Z" fill="#193947"/><path d="M-5 -20H4M-3 -23H3M-1 -26H1" stroke="#92ac98" stroke-width=".52"/>
+          <path d="M-5 -2h6m-6 -5h3m-3 -6h3m-3 -4h7M-3 0v-2M0 -4v2m-3 -13v-2" stroke="#866c48" stroke-width=".45"/><path d="M-7 -18H7L5 -16H-5Z" fill="#e6ad5c"/>
+          <path d="M-2 -6V-11a2 2 0 0 1 4 0v5Z" fill="#40382e"/>
+          <path class="cl-win" d="M-2 -6V-11a2 2 0 0 1 4 0v5Z"/><circle cy="-29" r="1.3" fill="#fbbf46"/>
+        </g>`;
+      }
+      const posts=[L+8,0,Rt-8];s+=`<g class="cl-lamps">${posts.map(x=>`<circle cx="${x}" cy="-27" r="10" fill="url(#clLamp)" class="cl-glow"/><rect x="${x-1.6}" y="-20" width="3.2" height="8" fill="#cbbd9c" stroke="#3b2a1c" stroke-width=".35"/><path d="M${x} -20 V-24.4" stroke="#2b1c10" stroke-width=".8"/><path d="M${x-1.7} -28.2 H${x+1.7} L${x+1.3} -24.6 H${x-1.3}Z" class="cl-lamp"/><path d="M${x-2.3} -28.2 L${x} -30.8 L${x+2.3} -28.2Z" fill="#2b1c10"/>`).join('')}</g>`;
+      if(stage>=4)s+=posts.map((x,i)=>`<g transform="translate(${x} -30.8)"><g class="cl-banner" style="animation-delay:${-i*.7}s"><path d="M0 0 V-9" stroke="#2b1c10" stroke-width=".6"/><path d="M0 -9 h7 l-1.6 2.6 l1.6 2.6 h-7z" fill="${i%2?'#e0b24a':'#2f8f8a'}" stroke="#3b2a1c" stroke-width=".35"/></g></g>`).join('')+`<path d="M${L} -30 Q${L/2} -24 0 -30 Q${Rt/2} -24 ${Rt} -30" fill="none" stroke="#3b2a1c" stroke-width=".35"/>${[...Array(8)].map((_,i)=>{const t=(i+.5)/8,x=L+(Rt-L)*t,y=-30+Math.sin(t*Math.PI*2)**2*5.4;return`<path d="M${f1(x-1.2)} ${f1(y)} h2.4 l-1.2 2.4z" fill="${i%2?'#e0b24a':'#2f8f8a'}"/>`;}).join('')}`;
     }else{ // Stage 1: the supports are ready; timber centring holds the arch shape.
       s+=arches.map(([c,r])=>`<path d="M${c-r} ${spring} A${r} ${r} 0 0 1 ${c+r} ${spring}" fill="none" stroke="#8b5a32" stroke-width="1.2"/>${[-.7,-.35,0,.35,.7].map(k=>`<path d="M${f1(c+k*r)} ${spring} L${f1(c+k*r*.9)} ${f1(spring-Math.sqrt(1-k*k)*r)}" stroke="#8b5a32" stroke-width=".6"/>`).join('')}`).join('');
       s+=`<path d="M${L} ${top+6} h8 M${Rt-8} ${top+6} h8" stroke="#3b2a1c" stroke-width=".5"/>`;}
@@ -67,14 +91,14 @@
   /* ---------- a lived-in land: names, signposts and the roads beyond (0.36) ---------- */
   // Names for the land itself. Mostly traditional, with a few number-themed treats to find.
   const FEATURES=[
-    {x:250,y:840,t:'Mill Beck',c:'water',r:10},{x:714,y:731,t:'Parrot Brook',c:'water',r:-2},{x:545,y:1614,t:'Fern Brook',c:'water',r:3},
-    {x:330,y:326,t:'The Dry Wash',c:'water',r:17},{x:130,y:700,t:'The Tally Hills',c:'feature',r:-8},{x:470,y:204,t:'Frostgate Pass',c:'feature',r:-14},
+    {x:250,y:840,t:'Mill Beck',c:'water',r:10},{x:707,y:746,t:'Parrot Brook',c:'water',r:-2},{x:545,y:1614,t:'Fern Brook',c:'water',r:3},
+    {x:330,y:326,t:'The Dry Wash',c:'water',r:17},{x:99,y:649,t:'The Tally Hills',c:'feature',r:-8},{x:470,y:204,t:'Frostgate Pass',c:'feature',r:-14},
     {x:712,y:300,t:'The Long Glacier',c:'feature',r:-33},{x:98,y:312,t:'The Dozen Dunes',c:'feature',r:-5},{x:440,y:1560,t:'Fen Bridge',c:'small',r:0},
     {x:514,y:1476,t:'Old Stone Bridge',c:'small',r:-18},{x:458,y:944,t:'Canopy Bridge',c:'small',r:0},
-    {x:660,y:1030,t:'THE MIDLANDS',c:'region',r:-4},{x:694,y:584,t:'THE HIGH COUNTRY',c:'region',r:-3},{x:140,y:1540,t:'THE LOWLANDS',c:'region',r:-6}];
+    {x:660,y:1030,t:'THE MIDLANDS',c:'region',r:-4},{x:694,y:569,t:'THE HIGH COUNTRY',c:'region',r:-3},{x:140,y:1540,t:'THE LOWLANDS',c:'region',r:-6}];
   // Signposts where roads meet: each board points toward a destination.
   const SIGNPOSTS=[{x:256,y:1066,boards:[['Coast Kingdoms',-1],['Harbor',1],['Twin Towers',1]]},{x:168,y:522,boards:[['Salt Road',-1],['Stonecross',1]]},
-    {x:648,y:1262,boards:[['Sunrise Road',1],['Double River',-1]]},{x:378,y:1470,boards:[['Ten City',-1],['One Woods',1]]}];
+    {x:648,y:1262,boards:[['Sunrise Road',1],['Double River',-1]]},{x:366,y:1450,boards:[['Ten City',-1],['One Woods',1]]}];
   function places(){let s='';
     const lab=(x,y,t,c,r=0)=>`<text class="cl-lab ${c}" x="${f1(x)}" y="${f1(y)}" text-anchor="middle"${r?` transform="rotate(${r} ${f1(x)} ${f1(y)})"`:''}>${t.replace(/&/g,'&amp;').replace(/</g,'&lt;')}</text>`;
     for(const q of CW.SETTLEMENTS){if(!q.name)continue;const R=CW.SETTLE_R[q.kind],c=q.kind==='town'?'town':q.kind==='village'||q.kind==='stilts'?'village':'hamlet';s+=lab(q.x,q.y+(q.labelDy!=null?q.labelDy:R*.62+(c==='town'?10:c==='village'?8:6)),q.name,c);}
@@ -82,7 +106,7 @@
     for(const sp of SIGNPOSTS){s+=`<g class="cl-signpost" transform="translate(${sp.x} ${sp.y})"><ellipse cx="1" cy=".4" rx="2.4" ry=".7" fill="rgba(58,46,26,.25)"/><path d="M0 0 V-14" stroke="#5b3f28" stroke-width=".9"/>`;
       sp.boards.forEach(([t,d],i)=>{const y=-13+i*3.4,w=t.length*1.55+3;s+=`<path d="M0 ${y} h${f1(d*w)} l${f1(d*1.6)} 1.3 l${f1(-d*1.6)} 1.3 h${f1(-d*w)}z" fill="#c9a36a" stroke="#3b2a1c" stroke-width=".3"/><text x="${f1(d*(w/2+.4))}" y="${f1(y+1.95)}" text-anchor="middle" class="cl-board">${t}</text>`;});
       s+='</g>';}
-    for(const e of CW.EDGE_SIGNS)s+=`<text class="cl-lab beyond" x="${e.x}" y="${e.y}" text-anchor="${e.dir<0?'start':'end'}">${e.dir<0?'← ':''}${e.t||e.text}${e.dir>0?' →':''}</text>`;
+    for(const e of CW.EDGE_SIGNS)s+=`<text class="cl-lab beyond"${e.angle?` transform="rotate(${e.angle} ${e.x} ${e.y})"`:''} x="${e.x}" y="${e.y}" text-anchor="${e.dir<0?'start':'end'}">${e.dir<0?'← ':''}${e.t||e.text}${e.dir>0?' →':''}</text>`;
     // Chimney smoke from the settlements: one hearth each.
     let smoke='';CW.SETTLEMENTS.forEach((q,i)=>{const h=CW.buildingsFor(q).find(b=>b.type==='house');if(!h)return;const ch=CP.houseFeatures(h,Math.round(h.x)).chimneys[0];if(ch)smoke+=[0,1,2].map(k=>`<circle cx="${f1(ch[0])}" cy="${f1(ch[1])}" r="1.2" class="cl-puff" style="animation-delay:${-(k*1.8+i*.7).toFixed(1)}s"/>`).join('');});
     return s+`<g class="cl-smoke">${smoke}</g>`;}
@@ -106,7 +130,7 @@
     return s;}
   function wild(calm,stages){let s='';
     s+=falls(CW.RIVERS[0],500,822,7,12,'Sevenfold Falls')+falls(CW.RIVERS[0],624,346,3,7,'');
-    for(const sp of CW.SPRINGS)s+=`<g transform="translate(${sp.x} ${sp.y})"><circle r="2.6" fill="#8ec3c6" stroke="#2c4e5c" stroke-width=".45"/><circle r="1.2" fill="none" stroke="#fffaf0" stroke-width=".4"/><circle r="4.2" fill="none" stroke="#2c4e5c" stroke-width=".25" stroke-dasharray=".8 .8"/></g>`+(sp.name?`<text class="cl-lab small" x="${sp.x}" y="${sp.y+8}" text-anchor="middle">${sp.name}</text>`:'');
+    for(const sp of CW.SPRINGS)s+=`<g transform="translate(${sp.x} ${sp.y})"><circle r="2.6" fill="#8ec3c6" stroke="#2c4e5c" stroke-width=".45"/><circle r="1.2" fill="none" stroke="#fffaf0" stroke-width=".4"/><circle r="4.2" fill="none" stroke="#2c4e5c" stroke-width=".25" stroke-dasharray=".8 .8"/></g>`+(sp.name?`<text class="cl-lab small" x="${sp.labelX??sp.x}" y="${sp.labelY??sp.y+8}" text-anchor="middle">${sp.name}</text>`:'');
     s+=`<defs><linearGradient id="clFallG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f2fafc"/><stop offset="1" stop-color="#a8d0dc"/></linearGradient></defs>`;
     // Heron Isle: two trees and its heron; Otter Rock stays bare stone.
     {const h=CW.ISLANDS[0];s+=[[-4,-1,3.4],[3,-2,2.8]].map(([dx,dy,r])=>`<path d="M${f1(h.x+dx)} ${f1(h.y+dy+1)} v${f1(-r*.6)}" stroke="#5b3f28" stroke-width=".7"/><circle cx="${f1(h.x+dx)}" cy="${f1(h.y+dy-r)}" r="${f1(r)}" fill="#8aa15e" stroke="#28402a" stroke-width=".7"/><circle cx="${f1(h.x+dx+r*.3)}" cy="${f1(h.y+dy-r*.7)}" r="${f1(r*.6)}" fill="rgba(40,64,32,.35)"/>`).join('')+`<g transform="translate(${h.x+8} ${h.y+1})"><ellipse cx="0" cy="-2" rx="1.6" ry=".9" fill="#b8bcc2" stroke="#3b2a1c" stroke-width=".25"/><path d="M1.2 -2.4 q1 -1 .6 -2.4 l1.6 .3 M-.4 -1.2 v1.4 M.4 -1.2 v1.4" fill="none" stroke="#6b6b6b" stroke-width=".35"/></g>`;
@@ -152,24 +176,32 @@
     const place=(x,y,s)=>`<g transform="translate(${x} ${y})">${s}</g>`;
     const tower=(x,y,keep)=>place(x,y,`<path d="M-4 0V-14H4V0Z" fill="${keep?'#dfcdab':'#b08150'}"/><path d="M1 0V-14H4V0Z" fill="#56382a" opacity=".45"/><path d="M-6 -14L0 -22L6 -14Z" fill="${roof}"/><path d="M-1 -11v3" stroke-width="1.5"/>`);
     let s=`<ellipse cy="2" rx="25" ry="11" fill="#9eab62" stroke="${c.moat?'#4a9baf':'#637842'}" stroke-width="${c.moat?4:1}"/>`;
+    // A trail through the clearing, a rim of firs and a few tufts of sedge.
+    s+='<path d="M-2 4Q-6 8-2 13H3Q-2 8 2 4" fill="#e1bd7b" stroke="none"/><path d="M-22 3l-1 -3 2 2 1 -4M12 9l-1 -3 2 2 1 -4M19 4l2 -3" stroke="#506331"/>';
+    for(const [x,y,h] of [[-21,-2,13],[-16,-5,17],[17,-4,15],[22,-1,10]]){
+      s+=place(x,y,`<path d="M0 0v-5" stroke="#4c3828" stroke-width="1.6"/><path d="M-5 -3L-2 -8H-4L0 -${h}L4 -8H2L5 -3Z" fill="#396957"/><path d="M-4 -4L0 -${h-2}V-5Z" fill="#85a758" stroke="none"/>`);
+    }
+    const roofTiles=(x,y,w)=>place(x,y,`<path d="M${-w} 0H${w}M${-w*.62} -2H${w*.62}M${-w*.3} -4H${w*.3}M0 0V-2M-1.5 -2V-4M1.5 -2V-4" stroke="#ffefc2" stroke-width=".45" opacity=".75"/>`);
     if(c.garden)for(let i=0;i<3;i++)s+=`<path d="M-21 ${i*2}h9" stroke="#725337" stroke-width="1.8"/><path d="M-21 ${i*2-1}h9" stroke="#c6dc69" stroke-width="1.5" stroke-dasharray="1 2"/>`;
-    if(c.tower)s+=tower(-16,-2,false);
+    if(c.tower)s+=tower(-16,-2,false)+roofTiles(-16,-17,5);
     if(c.level>=4){
       s+=`<path d="M-11 5V-7H11V5Z" fill="${stone?'#eedbbb':'#bb7949'}"/><path d="M-13 -7L-7 -16H7L13 -7Z" fill="${roof}"/><path d="M-2 5V0A2 2 0 0 1 2 0V5Z" fill="#69432c"/><path d="M-7 -5v4M7 -5v4" stroke="#ffda73" stroke-width="2"/>`;
-      if(c.level===6)s+=tower(-10,4,true)+tower(10,4,true);
+      s+=roofTiles(0,-9,10)+'<path d="M-10 3h7M3 3h7M-10 -6H10M-5 -6v9M5 -6v9" stroke="#684a30" stroke-width=".6"/>';
+      if(c.level===6)for(const x of [-10,10])s+=tower(x,4,true)+roofTiles(x,-11,5)+place(x,4,'<path d="M-4 -3H4M-4 -6H4M-4 -12H4M-2 0V-3M1 -3V-6M-1 -12V-14" stroke-width=".42"/>');
     }else if(c.level>=0){
       s+=`<path d="M-13 4L-5 -9H6L14 4Z" fill="${roof}"/><path d="M-13 4L-5 -9L2 4Z" fill="#ffe8b3"/><path d="M-8 4L-5 -4L-2 4Z" fill="#573324"/>`;
       if(c.level>0)s+='<path d="M-15 5H15M-14 6H14" stroke="#72462d"/><circle cx="6" cy="0" r="1.8" fill="#ffdc5c"/>';
       if(c.level>=2)s+=tower(14,-2,false);
     }
     if(c.mill)s+=place(18,0,`<path d="M-5 0v-10h10V0Z" fill="#ffe4af"/><path d="M-7 -10L0 -17L7 -10Z" fill="${c.mill===1?'#ac5035':'#367a94'}"/><circle cy="-2" r="5" fill="#945c32"/><path d="M-4 -2h8M0 -6v8M-3 -5l6 6M3 -5l-6 6" stroke="#ffd786"/>`);
-    if(c.fire)s+='<path class="cl-flame" d="M3 7Q0 5 4 0Q3 3 6 4Q8 8 3 7" fill="#ff9633"/>';
+    if(c.mill)s+=roofTiles(18,-11,5);
+    if(c.fire)s+='<ellipse cx="6" cy="7" rx="5" ry="2" fill="#584536" stroke="#ebddb7" stroke-width="1.8" stroke-dasharray="2 .6"/><path class="cl-flame" d="M4 7Q1 5 5 -1Q5 3 7 2Q11 7 4 7" fill="#ff9633"/><path d="M5 6l1 -3 1 3Z" fill="#ffeb7b" stroke="none"/>';
     if(c.wall)for(const x of [-21,5])s+=`<path d="M${x} 8h16" stroke="${['','#f5dbaf','#8c542b','#c8c4b6'][c.wall]}" stroke-width="${c.wall+3}" stroke-dasharray="3 .5"/><path d="M${x} 10h16"/>`;
     if(c.moat)s+='<path d="M-3 9H3L4 17H-4Z" fill="#b87f4b"/>';
     s+=`<path d="M0 -7V-26"/><path class="cl-pennant" d="M0 -26H12L9 -23L12 -20H0Z" fill="${c.pear?'#488c64':roof}"/><circle cx="4" cy="-23" r="1.6" fill="#ffda67"/>`;
     return `<g class="cl-camp" transform="translate(${CW.CAMP.x} ${CW.CAMP.y}) scale(1.64)" fill="none" stroke="#44311f" stroke-width=".75" stroke-linejoin="round">${s}</g>`;
   }
-  function object(camp){let s='';const W=CW.W,H=CW.H,Y0=-CW.TOP,FH=H-Y0,b=5,t=10;
+  function object(){let s='';const W=CW.W,H=CW.H,Y0=-CW.TOP,FH=H-Y0,b=5,t=10;
     // A neatline border with a graduated band round the whole sheet, lettered every few leagues.
     s+=`<g class="cl-border"><rect x="${b}" y="${Y0+b}" width="${W-2*b}" height="${FH-2*b}" fill="none" stroke="#3b2a1c" stroke-width=".9"/><rect x="${t}" y="${Y0+t}" width="${W-2*t}" height="${FH-2*t}" fill="none" stroke="#3b2a1c" stroke-width=".4"/>`;
     let bars='';for(let y=Y0+t,i=0;y<H-t;y+=40,i++)if(i%2===0)bars+=`M${b} ${y}h${t-b}v${Math.min(40,H-t-y)}h${b-t}z M${W-t} ${y}h${t-b}v${Math.min(40,H-t-y)}h${b-t}z`;
@@ -187,7 +219,7 @@
     const sx=664,sy=1806;s+=`<g class="cl-scale">${[0,1,2].map(i=>`<rect x="${sx+i*20}" y="${sy}" width="20" height="2.2" fill="${i%2?'#efe3c4':'#3b2a1c'}" stroke="#3b2a1c" stroke-width=".35"/>`).join('')}<rect x="${sx+60}" y="${sy}" width="20" height="2.2" fill="#3b2a1c" stroke="#3b2a1c" stroke-width=".35"/>${[0,1,2].map(i=>`<text class="cl-grat" x="${sx+i*40}" y="${sy-1.6}" text-anchor="middle">${i}</text>`).join('')}<text class="cl-grat" x="${sx+40}" y="${sy+8}" text-anchor="middle">leagues</text></g>`;
     // Notes pencilled by the cartographer.
     s+=NOTES.map(n=>`<text class="cl-note" x="${n.x}" y="${n.y}" text-anchor="middle" transform="rotate(${n.r} ${n.x} ${n.y})">${n.t}</text>`).join('');
-    return s+willowbrook(camp);}
+    return s;}
 
   /* ---------- whole layer ---------- */
   function markup(world,stages,opts={}){
@@ -201,13 +233,18 @@
     // Lettered along the quiet stretch beside Stone Valley, clear of bridges and roads.
     const upper=CW.RIVERS[0].path.filter(([,y])=>y>548&&y<672);s+=`<path id="clRiverName" d="M${upper.map(([x,y])=>`${f1(x+16)} ${f1(y)}`).join('L')}" fill="none"/><text class="cl-lab river"><textPath href="#clRiverName" startOffset="4%">The Long River</textPath></text>`;
     s+=`<text class="cl-lab lake" x="${CW.LAKE.x+66}" y="${CW.LAKE.y+46}" text-anchor="middle">Sounding Lake</text>`;
-    s+=`<text class="cl-lab region" x="440" y="1708" text-anchor="middle">Reedwater Fen</text><text class="cl-lab region" x="760" y="1080" text-anchor="middle" transform="rotate(-8 760 1080)">The Green Deep</text><text class="cl-lab region" x="292" y="252" text-anchor="middle" transform="rotate(-4 292 252)">Sunscorch Waste</text>`;
+    s+=`<text class="cl-lab region" x="440" y="1708" text-anchor="middle">Reedwater Fen</text><text class="cl-lab region" x="760" y="1080" text-anchor="middle" transform="rotate(-8 760 1080)">The Green Deep</text><text class="cl-lab region" x="294" y="224" text-anchor="middle" transform="rotate(-4 294 224)">Sunscorch Waste</text>`;
     s+=`<text class="cl-lab edge" transform="translate(22 1000) rotate(-90)" text-anchor="middle">terra incognita</text><text class="cl-lab edge" transform="translate(846 700) rotate(90)" text-anchor="middle">terra incognita</text>`;
     // A compass rose in the west, over the meadows.
     s+=`<g class="cl-compass" transform="translate(96 1060)"><circle r="21" fill="rgba(239,227,196,.55)" stroke="#3b2a1c" stroke-width=".6"/><circle r="17" fill="none" stroke="#3b2a1c" stroke-width=".35" stroke-dasharray="1 2"/>${[0,1,2,3].map(i=>`<g transform="rotate(${i*90})"><path d="M0 -26 L4 -4 L0 0Z" fill="#3b2a1c"/><path d="M0 -26 L-4 -4 L0 0Z" fill="#efe3c4" stroke="#3b2a1c" stroke-width=".5"/></g>`).join('')}${[0,1,2,3].map(i=>`<g transform="rotate(${45+i*90})"><path d="M0 -15 L2.4 -3 L0 0Z" fill="#8b5a32"/><path d="M0 -15 L-2.4 -3 L0 0Z" fill="#e0b24a"/></g>`).join('')}<circle r="2" fill="#e0b24a" stroke="#3b2a1c" stroke-width=".4"/><text y="-29" text-anchor="middle" class="cl-lab n">N</text></g>`;
     // The ferry on the Lakeshore Path: a rope across the channel and a raft that works it.
     {const{a:fa,b:fb}=lm.ferry,len=Math.hypot(fb[0]-fa[0],fb[1]-fa[1]),deg=Math.atan2(fb[1]-fa[1],fb[0]-fa[0])*180/Math.PI;
       s+=`<g class="cl-ferry" transform="translate(${fa[0]} ${fa[1]}) rotate(${f1(deg)})"><path d="M-2 -3.4 H${f1(len+2)}" stroke="#5b3f28" stroke-width=".45" stroke-dasharray="1.4 .6"/><circle cx="-2" cy="-3.4" r=".9" fill="#5b3f28"/><circle cx="${f1(len+2)}" cy="-3.4" r=".9" fill="#5b3f28"/><g class="cl-raft" style="--len:${f1(len-10)}px"><rect x="0" y="-2.6" width="9" height="5.2" rx=".6" fill="#b48a58" stroke="#3b2a1c" stroke-width=".45"/><path d="M1.8 -2.6 V2.6 M3.6 -2.6 V2.6 M5.4 -2.6 V2.6 M7.2 -2.6 V2.6" stroke="rgba(60,36,18,.5)" stroke-width=".3"/><circle cx="4.5" cy="-.6" r="1.3" fill="#f2cfa8" stroke="#3b2a1c" stroke-width=".35"/><path d="M3.4 .4 h2.2 v1.4 h-2.2z" fill="#2f8f8a"/><path d="M4.5 -1.6 V-3.4" stroke="#6b4527" stroke-width=".5"/></g></g>`;}
+    // The static sheet is shared by all profiles. Only cache ink common to all
+    // explorers, keeping the camp, routes and realm architecture independent.
+    s+=places()+wild(!!opts.calm,stages)+object();
+    if(opts.paperOnly)return s;
+    s+=willowbrook(opts.camp);
     // Double River: the twin crossing, the hamlet's life and the mill.
     s+=`<g class="cl-realm cl-r2 s${s2}">`+lm.bridges.map(b=>bridge(b,s2,!!fresh[2],R)).join('')+mill(lm.mill,s2);
     if(s2>=3){s+=boat(lm.boat);const feats=lm.houses.map((o,i)=>CP.houseFeatures(o,Math.round(o.x)));
@@ -216,8 +253,6 @@
     s+='</g>';
     // Every other realm's landmark, at its own stage.
     if(CR)s+=CR.markup(stages,fresh);
-    // The places between the realms, and the water and wildlife around them.
-    s+=places()+wild(!!opts.calm,stages)+object(opts.camp);
     // Life over the whole chart: cloud shadows and birds.
     s+=`<g class="cl-sky">${[0,1,2,3].map(i=>`<path class="cl-bird" style="animation-delay:${-i*1.3}s;--dy:${i*10}px" d="M-4 0 Q-2 -2.6 0 0 Q2 -2.6 4 0"/>`).join('')}</g>`;
     s+=`<circle class="cl-wet" cx="0" cy="0" r="0"/>`;
@@ -226,7 +261,7 @@
   /* Night lights, drawn above the darkened chart so windows and lanterns really shine. */
   function glowMarkup(stages,lights){
     const out=[],lm=CW.LANDMARKS[2];
-    if((stages[2]|0)>=3){for(const b of lm.bridges)for(const x of[-b.len/2,0,b.len/2])out.push(['c',b.x+x,b.y-27,10]);
+    if((stages[2]|0)>=3){for(const b of lm.bridges)for(const x of[8-b.len/2,0,b.len/2-8])out.push(['c',b.x+x,b.y-7,10]);
       for(const o of lm.houses)for(const p of CP.houseFeatures(o,Math.round(o.x)).windows)out.push(['p',p]);out.push(['r',lm.mill.x-1.1,lm.mill.y-16,2.2,2.8]);}
     if(CR){if(!lights)CR.markup(stages,{});out.push(...(lights||CR.glows));}
     // Every settlement's windows light at night, whatever the realms around them.

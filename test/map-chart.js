@@ -160,4 +160,40 @@ check('moving things, lights and lettering stay live; everything else is baked i
 const mapJs=fs.readFileSync(path.join(__dirname,'..','public','map-chart.js'),'utf8');
 check('the app bakes each set of landmarks once and keeps it offline',/bakedKeyFor/.test(mapJs)&&/class=\\"cl-world\\"|class="cl-world"/.test(mapJs)&&html.indexOf('chart-bake.js')>0&&html.indexOf('chart-bake.js')<html.indexOf('map-chart.js')&&core.includes('./chart-bake.js'));
 check('Eight Ice Caves open into the foot of their own ice mountain',/Eight Ice Caves open into the foot of their own ice mountain/.test(fs.readFileSync(path.join(__dirname,'..','public','chart-paint.js'),'utf8'))&&!/const cliff=/.test(fs.readFileSync(path.join(__dirname,'..','public','chart-realms.js'),'utf8')));
+// A shared sheet must never carry another player's buildings or restorations.
+const Atlas=require('../public/atlas');
+check('both atlas files are available offline',['atlas.js','atlas.css'].every(f=>core.includes('./'+f)));
+check('every family has a landmark target on the sheet',CW.ORDER.every(f=>Atlas.site(f).length&&Atlas.site(f).every(({x,y})=>x>0&&x<CW.W&&y>0&&y<CW.H)));
+check('a guide moves away from an occupied nameplate',Atlas.chooseSpot(80,80,32,32,320,[{x:80,y:80,w:120,h:44,cost:10}],[[0,0],[0,-52]]).y===28);
+const fort=CL.campDetails({objects:['keep','moat','tower','stonewall','fire','plot'].map(type=>({type,color:4})),millStyle:'tide'},'pear');
+check('Willowbrook reflects placed structures and the river choice',fort.level===6&&fort.tone===4&&fort.moat&&fort.wall===3&&fort.tower&&fort.fire&&fort.mill===2&&fort.garden&&fort.pear);
+check('stored buildings stay off the map',CL.campDetails({objects:[],inventory:{keep:1}}).level===-1);
+check('new camps and upgraded camps have distinct silhouettes',CL.willowbrook()!==CL.willowbrook(fort));
+const paper=CL.markup(null,{},{calm:true,paperOnly:true});
+check('shared paper excludes personal landmarks',!paper.includes('cl-realm')&&!paper.includes('cl-camp')&&CB.LIVE.includes('cl-realm')&&CB.LIVE.includes('cl-camp'));
+const jungle=CL.markup(null,{3:4},{calm:true});
+check('restoring the jungle leaves the other districts in place',jungle.includes('cl-r3 s4')&&jungle.includes('atlas-district')&&jungle.includes('cl-snow')&&jungle.split('cl-r3 s4')[1].split('cl-r4 s0')[1]===M0.split('cl-r4 s0')[1]);
+check('each restored road adds a traveller, except in Calm mode',(CL.markup(null,{3:4},{}).match(/<animateMotion/g)||[]).length===W1.match(/<animateMotion/g).length+1&&!jungle.includes('<animateMotion'));
+check('map portraits are cached after the first visit',html.includes("type:'WARM_MAP'")&&sw.includes("e.data?.type==='WARM_MAP'"));
+// Test the footprints of individual houses, not just their village centres.
+const houses=[...CW.VILLAGES,...CW.SETTLEMENTS.flatMap(CW.buildingsFor),...CW.LANDMARKS[2].houses];
+const sideRoads=CW.SPURS.flatMap(p=>CW.spline(p,3)),network=roads.flat().concat(sideRoads);
+const onDeck=(x,y,b)=>Math.abs(x-b.x)<=b.len/2+10&&Math.abs(y-b.y)<2;
+check('houses clear the landmark grounds',houses.every(o=>!CW.onGround(o.x,o.y,24,25)));
+check('roads and approaches clear the houses',houses.every(o=>network.every(([x,y])=>x<o.x-10||x>o.x+16||y>=o.y+3||y<o.y-22)));
+check('the trail skirts the buildings and uses the west bridge deck',roads.every((p,i)=>p.every(([x,y])=>!CW.onGround(x,y)||i===2&&onDeck(x,y,west))));
+check('the east road crosses the river only on its bridge',sideRoads.some(([x,y])=>onDeck(x,y,east))&&sideRoads.every(([x,y])=>world.waterAt(x,y)<=.3||onDeck(x,y,east)));
+check('Fact Trail stones clear the architecture',LORE.MILESTONES.flat().every(([x,y])=>!CW.onGround(x,y,3,4)));
+{
+  const w=40,h=40,mk=()=>({data:new Uint8ClampedArray(w*h*4)}),src=mk();
+  for(let y=9;y<31;y++)for(let x=9;x<31;x++)src.data.set([128,92,47,255],(y*w+x)*4);
+  function print(){
+    const out=mk();
+    for(const _ of CB.hand(src,out,null,w,h,2,{overlay:true,seed:71,wander:.43}));
+    return out.data;
+  }
+  const out=print(),alpha=out[(20*w+20)*4+3];
+  check('landmark ink leaves the margins clear and lets paper grain through',out[3]===0&&alpha>150&&alpha<255);
+  check('the same landmark gets identical textured ink after reload',Buffer.from(out).equals(Buffer.from(print()))&&new Set(out.filter((_,i)=>i%4===0)).size>6);
+}
 console.log(`${checks} map chart checks passed (world built in ${built} ms)`);

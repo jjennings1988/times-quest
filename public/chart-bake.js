@@ -8,12 +8,20 @@
   'use strict';
   // What stays live: motion, night lights, and a landmark still being revealed.
   const LIVE=['cl-realm','cl-camp','cl-flow','cl-walker','cl-banner','cl-pennant','cl-sails','cl-spin','cl-spin-r','cl-spin-slow','cl-puff','cl-raft','cl-boat','cl-bird','cl-fly','cl-gull','cl-flutter','cl-orb','cl-orbglow','cl-beam','cl-glint','cl-rune','cl-rise','cl-twinkle','cl-sparkle','cl-aurora','cl-bolt','cl-storm','cl-rain','cl-beams','cl-flame','cl-petal','cl-koi','cl-arcs','cl-burst','cl-fall','cl-spray','cl-fish','cl-splash','cl-geese','cl-glow','cl-win','cl-sky','cl-traveller','cl-wet','fresh'];
+  // Personal scenery is printed on transparent patches, never into the shared
+  // paper. Keep only genuinely moving details above a completed impression.
+  const moving=LIVE.filter(c=>!['cl-realm','cl-camp','fresh'].includes(c))
+    .concat('cl-beacon','cl-snow','cl-forest-light','cl-bob','cl-moor','cl-sail');
+  const movingSel=moving.map(c=>'.'+c).join(',');
   const liveSel=LIVE.map(c=>'.'+c).join(',');
 
   /* CSS for the rasterised copy: the chart's own rules, minus everything live, frozen still. */
   function rasterCSS(css){return css+`\n*{animation:none!important;transition:none!important}\n${liveSel},text{display:none!important}`;}
   /* CSS for the live layer once the paper carries the drawing: show only what moves, and the lettering. */
-  const LIVE_CSS=`.chart-live.baked .cl-world *{visibility:hidden}.chart-live.baked .cl-world :is(${liveSel},text),.chart-live.baked .cl-world :is(${liveSel},text) *{visibility:visible}`;
+  const LIVE_CSS=`.chart-live.baked .cl-world *{visibility:hidden}.chart-live.baked .cl-world :is(${liveSel},text),.chart-live.baked .cl-world :is(${liveSel},text) *{visibility:visible}
+    .chart-live .printed:is(.cl-realm,.cl-camp,.atlas-observatory) *{visibility:hidden!important}
+    .chart-live .printed:is(.cl-realm,.cl-camp,.atlas-observatory) :is(${movingSel},text),
+    .chart-live .printed:is(.cl-realm,.cl-camp,.atlas-observatory) :is(${movingSel},text) *{visibility:visible!important}`;
 
   function svgFor(markup,css,{W,H,top=0,scale=1}){
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(W*scale)}" height="${Math.round((H+top)*scale)}" viewBox="0 ${-top} ${W} ${H+top}" preserveAspectRatio="none"><style><![CDATA[${rasterCSS(css).replace(/\]\]>/g,'')}]]></style><g class="chart-root"><g class="cl-world">${markup}</g></g></svg>`;
@@ -26,10 +34,15 @@
   /* ---------- the draughtsman's hand, as a pixel pass ---------- */
   function rng(seed){let t=seed>>>0;return()=>{t=(t+0x6D2B79F5)>>>0;let r=Math.imul(t^(t>>>15),1|t);r^=r+Math.imul(r^(r>>>7),61|r);return((r^(r>>>14))>>>0)/4294967296;};}
   const smooth=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
+  function tint(v,paper,black,mean,wash,grain){
+    const base=black+(v+(mean-v)*.12)*(paper-black)/255;
+    return base+(paper-base)*wash+grain;
+  }
   /* src: the landmark raster; ink and pencil: the painted paper, changed in place.
      Works tile by tile over only the tiles the drawing touches; yields between rows of tiles. */
   function* hand(src,ink,pencil,w,h,scale,opts={}){
-    const S=src.data,I=ink.data,P=pencil.data,R=rng(opts.seed||41),TS=32;
+    const overlay=!!opts.overlay;
+    const S=src.data,I=ink.data,P=pencil?.data,R=rng(opts.seed||41),TS=32;
     // Wander: a coarse field of offsets, so a straight wall bends a little along its length.
     const cell=5*scale,amp=(opts.wander==null?.75:opts.wander)*scale,gw=Math.ceil(w/cell)+2,gh=Math.ceil(h/cell)+2,DX=new Float32Array(gw*gh),DY=new Float32Array(gw*gh);
     for(let i=0;i<DX.length;i++){DX[i]=(R()-.5)*2*amp;DY[i]=(R()-.5)*2*amp;}
@@ -52,6 +65,18 @@
             const r=S[si],gg=S[si+1],b=S[si+2],L=(r*.3+gg*.55+b*.15)/255,k=Math.max(0,Math.min(1,(.92-L)*1.25));
             // Hatching lays in the mid-tones; the darkest lines and the lightest washes are left whole.
             const hatch=.5+.5*Math.cos((x+y*.55)*hk),ha=.4*smooth(.2,.5,k)*(1-smooth(.74,.92,k))*(.55+.45*T1[((y>>4)&127)*128+((x>>4)&127)]),lift=ha*(1-hatch);
+            if(overlay){
+              // Washes allow the underlying fields to show through. Keep the
+              // strongest pen strokes dark enough to read on a small screen.
+              const grain=(g-.5)*24;
+              const wash=lift*.33;
+              const mean=(r+gg+b)/3;
+              I[o]=tint(r,248,25,mean,wash,grain);
+              I[o+1]=tint(gg,237,18,mean,wash,grain);
+              I[o+2]=tint(b,213,12,mean,wash,grain);
+              I[o+3]=Math.min(255,a0*1.12)*(.88+.12*g)*(1-lift*.15);
+              continue;
+            }
             const a=Math.min(1,a0/255*1.3)*(.84+.16*g)*(1-lift*.2);
             // Pencil: graphite tone, pressed harder where the grain is high.
             const kp=Math.min(.9,Math.pow(Math.max(0,k*(1-lift*.7))*(.9+.2*g),1.05)*.95),pr=238+(78-238)*kp,pg=229+(72-229)*kp,pb=206+(66-206)*kp;
@@ -64,6 +89,38 @@
             cr=cr*.72+cr*I[o]/255*.28;cg=cg*.72+cg*I[o+1]/255*.28;cb=cb*.72+cb*I[o+2]/255*.28;
             I[o]+=(cr-I[o])*a;I[o+1]+=(cg-I[o+1])*a;I[o+2]+=(cb-I[o+2])*a;}}}
       yield ty/th;}
+  }
+
+  // A small transparent, individual print for each building group. Work at
+  // two samples per map unit even on a phone so hairlines survive scaling.
+  async function impression({node,defs,seed,makeCanvas,cancelled}){
+    const box=node.getBBox(),m=node.transform.baseVal.consolidate()?.matrix;
+    const sx=m?.a??1,sy=m?.d??1,tx=m?.e??0,ty=m?.f??0;
+    const x=Math.floor(box.x*sx+tx)-5,y=Math.floor(box.y*sy+ty)-5;
+    const W=Math.ceil(box.width*sx)+11,H=Math.ceil(box.height*sy)+11;
+    if(!box.width||!box.height||W>864||H>1821)return null;
+    const scale=2,w=W*scale,h=H*scale;
+    const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${x} ${y} ${W} ${H}">
+      <style>${movingSel},text{display:none}
+      .cl-stone{stroke:rgba(52,36,22,.5);stroke-width:.3}
+      .cl-ruin{fill:#cfc8b8;stroke:#6d6a66;stroke-width:.5}
+      .cl-plank{fill:#b9ad98;stroke:#6d6a66;stroke-width:.4}
+      .cl-lamp{fill:#f7d26e;stroke:#3b2a1c;stroke-width:.4}
+      *{stroke-linejoin:round;stroke-linecap:round}</style>
+      ${defs}${node.outerHTML}</svg>`;
+    const canvas=await rasterize(svg,w,h,makeCanvas);
+    if(cancelled())return null;
+    const ctx=canvas.getContext('2d'),src=ctx.getImageData(0,0,w,h),out=ctx.createImageData(w,h);
+    let start=performance.now();
+    for(const _ of hand(src,out,null,w,h,scale,{overlay:true,seed,wander:.43})){
+      if(performance.now()-start>7){
+        await new Promise(res=>setTimeout(res,0));
+        if(cancelled())return null;
+        start=performance.now();
+      }
+    }
+    ctx.putImageData(out,0,0);
+    return {canvas,x,y,W,H};
   }
 
   /* Draw the markup into the ink and pencil canvases (which must already hold the plain paper). */
@@ -79,6 +136,6 @@
 
   // Bumped whenever the hand changes, so sheets baked by an older hand are redrawn.
   const VERSION=2;
-  const api={VERSION,LIVE,LIVE_CSS,rasterCSS,svgFor,rasterize,hand,bake};
+  const api={VERSION,LIVE,LIVE_CSS,rasterCSS,svgFor,rasterize,hand,bake,impression};
   root.ChartBake=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

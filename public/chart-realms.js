@@ -80,12 +80,27 @@
   // restorations. Local randomness keeps one realm's progress from changing another.
   const drawAt=(x,y,html,k=1)=>`<g transform="translate(${x} ${y}) scale(${k})">${html}</g>`;
   const repeat=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('');
+  // Stone returns, rows of slate, dark eaves and recessed openings match
+  // the village houses. Each tower has its own seed independent of its stage.
+  const watchtower=(x,y,h,roof,festival,wall='#e1cda6')=>{
+    const rand=CW.rng(3201+x*13+y*31+h*7);
+    const hip=`M-6 ${-h-1}L0 ${-h-11}L6 ${-h-1}Z`;
+    let o=shadow(3,.2,8,1.9)+P(`M4 0l4 -2v-${h}l-4 2Z`,shade(wall,-.31),INK,.64);
+    for(let j=0;j<h-1;j+=2.75)o+=P(`M4 -${j}l4 -2`,'none','#58422f99',.32);
+    o+=masonry(-4,-h,8,h,wall,rand,3)+RC(-4,-h,8,h,'none',INK,.62)+
+      RC(-4.6,-2,9.2,2,'#9e8c71')+RC(-4.5,-h,9,2,'#6a503d')+
+      windowS(-1.3,-h+4,2.6,4.2,null,true)+P(`M6 ${-h+4}v3.6`,'none','#37291f',1.2);
+    if(h>=20)o+=RC(-4.5,-11,9,1.2,'#c5ac87')+windowS(-1.1,-8,2.2,3.8,null,true);
+    o+=P(`M6 ${-h-1}l4 -2 -6 -10 -4 2Z`,shade(roof,-.32),INK,.6)+
+      shingles(hip,-6,-h-11,6,-h,roof,rand)+P(hip,'none',INK,.64)+
+      P(`M-6 ${-h-1}H6l4 -2M0 ${-h-11}l4 -2`,'none','#36281c',.76)+
+      P(`M-5 ${-h-2}l5 -9`,'none','#ffebbf',.45);
+    if(festival)o+=flag(3,-h-12,'#b94730',5);
+    return drawAt(x,y,o);
+  };
   function district(f,st){
     const R=CW.rng(400+f),built=st>=3,festival=st===4;
-    const lookout=(x,y,h,roof,wall='#e5c99b')=>drawAt(x,y,
-      P(`M-4 0V-${h}H4V0Z`,wall)+RC(1,-h,3,h,'#65464155','none')+
-      P(`M-6 -${h}l6 -10 6 10Z`,roof,INK,.7)+P(`M-5 -${h}h10m-9 2h8`,'none',INK,.8)+
-      RC(-2,-h+4,2,4,'#453323')+(festival?flag(0,-h-10,'#b94730',5):''));
+    const lookout=(x,y,h,roof,wall)=>watchtower(x,y,h,roof,festival,wall);
     const dome=(x,y,r,col)=>drawAt(x,y,
       P(`M${-r} 0Q${-r} ${-r*.8} 0 ${-r*1.35}Q${r} ${-r*.8} ${r} 0Z`,col,INK,.7)+
       P(`M0 ${-r*1.35}Q-5 -6 -5 0M0 ${-r*1.35}Q5 -6 5 0`,'none','#ffe49c',.85)+
@@ -105,7 +120,10 @@
       s+=P('M-13 -8V-22M13 -8V-22M-16 -20H16M-13 -6L13 -19','none','#775637',1.6);
       if(built){
         s+=P('M-13 4V-20H13V4H7V-10Q0 -20 -7 -10V4Z','#ac4432',INK,.85)+
-          P('M-20 -18Q-6 -22 0 -34Q6 -22 20 -18L15 -15H-15Z','#194f51',INK,1)+
+          shingles('M-20 -18Q-6 -22 0 -34Q6 -22 20 -18L15 -15H-15Z',-21,-35,21,-15,'#26575c',R)+
+          P('M-20 -18Q-6 -22 0 -34Q6 -22 20 -18L15 -15H-15Z','none',INK,.74)+
+          repeat(9,i=>P(`M0 -34Q${(i-4)*1.6} -24 ${(i-4)*4.7} -18`,'none','#b4cdc580',.44))+
+          P('M-13 -14H13M-13 0H-7M7 0H13M-10 -12V2M10 -12V2','none','#5b3524',1.1)+
           P('M-21 -19Q0 -14 21 -19M0 -32V-40','none','#f4bf56',1.5)+CI(0,-40,2.3,'#ffdf7e')+
           CI(0,-5,10,'url(#clLamp)','none')+CI(0,-5,5,'#ffdb61','#974520',1.6)+CI(0,-5,2,'#fffce1','none');
         light(0,-6,28);
@@ -116,7 +134,10 @@
       s+=P('M-10 -11Q-3 -21 -12 -38L-2 -31L2 -50L6 -30L21 -40Q6 -22 12 -11L2 -15Z','#865634',INK,1.2);
       for(const [x,y,r] of [[-14,-43,16],[11,-50,20],[23,-39,13],[-1,-57,17],[-5,-37,11]])
         s+=canopy(x,y,r,built?'#76a044':'#9a9d6f',R);
-      if(built)s+=cottage(-4,-25,15,9,'#c7552c',R)+P('M-17 -25H10M-9 -25V-10M-5 -25V-10M-9 -22h4m-4 4h4m-4 4h4','none','#583a24',1);
+      if(built)s+=cottage(-4,-25,15,9,'#b04b33',R,{timber:true,shutter:'#416246'})+P('M-17 -25H10M-9 -25V-10M-5 -25V-10M-9 -22h4m-4 4h4m-4 4h4','none','#583a24',1);
+      s+=repeat(13,i=>P(`M${-12+i*2} -36q-5 -9 -3 -16`,'none','#32553599',.63))+
+        repeat(9,i=>canopy(-18+i*5,-54-R()*9,5+R()*4,i%2?'#63803b':'#849949',R,4));
+      if(built)s+=repeat(9,i=>CI(-26+R()*52,-38+R()*23,1.2,'#ffeb82','#ac6c27',.35,` class="cl-forest-light" style="animation-delay:-${i*.8}s"`));
       if(festival)s+=bunting(-24,-32,29,-34,16,['#b13524','#ffb82c','#ecfabe']);
     }
     if(f===10&&built){
@@ -129,39 +150,92 @@
         for(let i=0;i<4;i++)s+=cottage(-15+8*i,-24+Math.sin(i)*6,10,9,i%2?'#b54224':'#225060',R);
         for(const y of [-24,-12,12,24])s+=P(`M1 ${y}h18v3H1Z`,'#ab7346')+P(`M1 ${y}h18`,'none','#ffdd94',.8);
         s+=P('M0 -27V27M5 -27V27','none','#663922',1.4)+P('M2.5 -26V26','none','#d2a55c',4);
-        if(festival)s+=drawAt(87,10,`<g class="cl-moor">`+ripple(0,4,17)+
+        if(festival)s+=drawAt(91,10,`<g class="cl-ship">`+ripple(0,4,17)+
           P('M-19 -4Q0 0 18 -6L11 2H-12Z','#853c25',INK,1)+P('M-19 -3Q1 2 17 -5','none','#ffca52',1.2)+
           P('M-6 -4V-34M6 -4V-27','none','#462f23',1.5)+P('M-14 -29H2Q-5 -20 1 -12H-15Q-21 -20 -14 -29Z','#fff1ca')+
           P('M-13 -27H0L-2 -23H-16ZM-17 -19H-3L-2 -15H-16Z','#b73926','none')+
-          P('M5 -26L17 -10H5Z','#eee3c9')+flag(-6,-31,'#ce4123',5)+'</g>');
+          P('M5 -26L17 -10H5Z','#eee3c9')+
+          P('M-17 -2L-6 -33L16 -5M-15 -29L-6 -33L3 -29M-17 -10H1M6 -27L15 -7','none','#573c27',.52)+
+          repeat(7,i=>CI(i*3.5-11,-1.3, .55,'#ffe4a6',INK,.25))+
+          repeat(4,i=>P(`M${-13+i*4} -28q-5 7 -1 15`,'none','#82624199',.36))+flag(-6,-31,'#ce4123',5)+'</g>');
       }
     }
     if(f===11){
       s+=apron([[-42,0],[-16,-2],[0,4],[22,-3],[42,0]],24,R,'#75817c');
+      // The beck springs between the towers and passes under the footbridge.
+      s+=P('M-25 0Q-20 9 -8 10L-8 12Q-21 11 -26 2Z','#cab48c','#796040',.45)+
+        P('M-8 11Q3 7 24 1','none','#503826',4.2)+P('M-8 11Q3 7 24 1','none','#c4975c',3.5)+
+        repeat(14,i=>P(`M${-6+i*2.2} ${8.6-i*.66}l1 3.6`,'none','#58422e',.35));
       if(built)s+=P('M-39 1L-32 -27L-28 -8L-18 -8L-11 1M12 1L19 -8H28L33 -27L40 2','#9f927a');
       if(festival)s+=bunting(-24,-73,24,-73,21,['#be3a22','#ffbe33','#f9e8b8']);
     }
     if(f===3){
-      s+=P('M-50 -20L-18 -29L8 -24L32 -30L54 -18L42 20L8 26L-46 17Z','#486958');
+      s+=wash(1,18,62,18,'#257166',R,.72)+P('M-50 -20L-18 -29L8 -24L32 -30L54 -18L42 20L8 26L-46 17Z','#486958');
+      for(let i=0;i<15;i++){
+        const x=i*6-43,y=R()*9-25;
+        s+=P(`M${x} ${y}l7 -3 -1 31 -6 8 -2 -14Z`,i%2?'#687862':'#4d5f50','#293c36',.5)+
+          P(`M${x} ${y+5}l6 -3m-6 17l4 -2`,'none','#abb48b',.8);
+      }
+      s+=P(blob(2,19,44,9,R),'#40989a','#256865',.7);
       for(const x of [-27,15]){
         s+=P(`M${x} -23l9 -1 4 40 -16 3Z`,'#64c6cc','#215766',.6)+EL(x+3,18,12,4,'#b3e7d3','#327871');
+        s+=repeat(7,i=>P(`M${x+i+1} -22q${R()*3-1} 9 ${i-3} ${R()*12+27}`,'none','#d4f4e9',.7));
+        s+=repeat(13,i=>CI(x-6+i*1.6,15+R()*4,1+R()*2,'#edffffaa','none'));
         s+=P(`M${x+2} -21l-1 37m4 -39l2 36`,'none','#edffff',1.8,' class="cl-flow"');
       }
+      for(const x of [-48,-38,-9,6,38,46])s+=canopy(x,10+R()*10,6+R()*5,'#5b9348',R,4);
       if(festival)s+=repeat(5,i=>EL(-22+i*10,18+R()*3,3.5,1.2,'#eef9dc'));
     }
     if(f===4){
-      s+=apron([[-43,13],[-11,19],[36,14],[43,10]],14,R,'#7a8766');
-      for(let i=2;i>=0;i--){
-        const w=34+i*4,y=15+i*4;
-        s+=P(`M${-w} ${y}h${2*w}v5H${-w}Z`,i%2?'#82745e':'#b69e7c')+P(`M${-w} ${y}h${2*w}`,'none','#fff1bd',1);
+      // The quarry steps climb through a low retaining wall. Broken edges of
+      // living rock sit in front of the masonry and follow the local contours.
+      const rock=CW.rng(434);
+      s+=wash(2,11,53,25,'#848955',rock,.67);
+      for(const sign of [-1,1]){
+        const bank=[[-48,11],[-40,14],[-28,17],[-13,18]].map(([x,y])=>[-x*sign,y]);
+        s+=apron(bank,13,rock,'#8a8559');
+        for(let i=0;i<19;i++){
+          const x=sign*(13+rock()*33),y=rock()*9+20-(Math.abs(x)-12)*.16;
+          s+=drawAt(x,y,P('M-3 0l1 -2 2 -1 2 1 1 2Z',i%2?'#bfb496':'#a0987a',INK,.38)+
+            P('M-2 -2L0 -3L1 0','none','#f4e4bd',.58),.54+rock()*.75);
+        }
       }
-      s+=P('M-43 15L-27 -33H28L43 15Z','#8e866a','#533d29',1.3)+P('M-16 31L-8 14H8L16 31Z','#f7d694')+repeat(5,i=>P(`M${-10-i} ${17+i*3}h${20+i*2}`,'none','#926044',.7));
+      s+=P('M-40 15L-26 -31H26L40 15Z','#988d6f','#514333',.7);
+      s+=masonry(-40,15,80,6,'#aea284',rock,3)+RC(-40,15,80,6,'none',INK,.6)+RC(-41,14,82,1.7,'#e2cfaa');
+      for(let i=0;i<8;i++){
+        const w=8+i*.65,y=14+i*2;
+        s+=RC(-w,y,2*w,2,shade('#d7c3a0',-rock()*.18),INK,.45)+
+          P(`M${-w} ${y+.35}h${2*w}`,'none','#fff0c5',.6)+P(`M${i%2?3:-4} ${y}v2`,'none',INK,.34);
+      }
       if(built){
-        s+=P('M-28 -26V-43H28V-26Z','#917655')+RC(-30,-44,60,4,'#eed2a6');
-        for(const sign of [-1,1])s+=lookout(sign*28,-26,26,'#286568')+lookout(sign*38,15,18,'#286568');
-        s+=P('M-10 -26V-49H10V-26Z','#ded1ab')+P('M-14 -48L0 -57L14 -48Z','#254d52')+
-          P('M-5 -27V-36A5 5 0 0 1 5 -36V-27Z','#294841')+CI(0,-46,2.3,'#ffcf4c');
-        if(festival)s+=flag(0,-55,'#b5341d',11)+CI(0,-34,12,'url(#clLamp)','none');
+        s+=masonry(-27,-42,54,15,'#bdab90',rock,3)+RC(-28,-43,56,2,'#ebdcbe')+
+          repeat(12,i=>RC(i*4.7-27,-45.5,2.8,2.6,'#d3c09d'));
+        for(const sign of [-1,1]){
+          const x=sign*26;
+          s+=lookout(x,-26,21,'#486673')+
+            P(`M${x} -26l${sign*11} 41h${-sign*5}l${-sign*10} -41Z`,'#8a7659',INK,.65)+
+            P(`M${x} -26l${sign*11} 41`,'none','#efddaf',1.6);
+          for(let i=0;i<5;i++)s+=RC(x+sign*(2+i*2)-1.6,-21+i*7,3.2,3,'#dac6a4');
+          for(const n of [14,19])s+=windowS(n*sign-1.3,-38,2.6,5,null,true);
+        }
+        // A gabled gatehouse with a receding tiled roof, keystones and doors.
+        const roof='M0 -57L8 -61L21 -50L13 -46Z';
+        s+=P('M11 -26L19 -30V-50L11 -46Z','#897156',INK,.7)+
+          masonry(-11,-46,22,20,'#d4c4a3',rock,3)+RC(-11,-46,22,20,'none',INK,.68)+
+          P('M-13 -46L0 -57L13 -46Z','#e9dabe',INK,.8)+
+          shingles(roof,-1,-62,22,-45,'#425e6b',rock)+P(roof,'none',INK,.8)+
+          P('M-13 -46H13M-8 -47L8 -47M0 -57V-47','none','#59382b',1)+
+          CI(0,-50,2.3,'#28555c',INK,.6)+CI(0,-50,1,'#ffdf83')+
+          P('M-5 -26V-34A5 5 0 0 1 5 -34V-26Z','#493529',INK,.7);
+        for(let i=0;i<9;i++){
+          const a=Math.PI+i*Math.PI/9,b=a+Math.PI/9;
+          const pt=(r,t)=>f1(Math.cos(t)*r)+' '+f1(-34+Math.sin(t)*r);
+          s+=P(`M${pt(5,a)}L${pt(5,b)}L${pt(i===4?8:7,b)}L${pt(i===4?8:7,a)}Z`,i===4?'#f6d482':'#efdebc',INK,.4);
+        }
+        s+=P('M-4 -26V-33A4 4 0 0 1 4 -33V-26Z','#815134')+
+          P('M0 -37v11M-2 -36v10M2 -36v10M-4 -32h8M-4 -28h8','none','#342520',.55)+
+          windowS(-9.8,-35,2.3,4,null,true)+windowS(7.6,-35,2.3,4,null,true);
+        if(festival)s+=flag(7,-60,'#aa3722',6);
       }
     }
     if(f===9){
@@ -175,26 +249,42 @@
       }
     }
     if(f===6&&built){
+      s+=apron([[-42,14],[-18,14],[12,14],[42,14]],10,R,'#97714c');
       for(const x of [-25,-14,25]){
         const y=-38-Math.abs(x)/2;
-        s+=RC(x-4,y,8,-y,'#a54b2d')+RC(x-5,y-1,10,3,'#66422b')+smoke(x,y-2);
+        s+=masonry(x-4,y,8,-y,'#ac573a',R)+RC(x-4,y,8,-y,'url(#crCyl)')+RC(x-5,y-1,10,3,'#66422b')+smoke(x,y-2);
         s+=repeat(3,i=>RC(x-4,y+6+i*10,8,2,'#edcf89'));
       }
-      s+=P('M-36 0V-25L-25 -34L-13 -25L0 -34L12 -25V0Z','#9b5838')+repeat(5,i=>windowS(-33+i*8,-23,5,8,null,true));
+      const hall='M-36 0V-25L-25 -34L-13 -25L0 -34L12 -25V0Z';
+      s+=clip(hall,masonry(-36,-34,48,34,'#93533b',R))+P(hall,'none',INK,.68)+
+        P('M-37 -25L-25 -35L-13 -26L0 -35L13 -25M-36 -25H12','none','#473528',1.1)+repeat(5,i=>windowS(-33+i*8,-23,5,8,null,true));
       if(festival)s+=P('M-28 -51Q3 -65 29 -52','none','#f9c456',1.3);
     }
     if(f===12){
       const h=built?25:7;
-      s+=RC(-32,-23-h,64,h,'#d99045');
-      s+=repeat(12,i=>RC(-31+i*5.4,-23-h,2.7,h,'#ffe4a8'));
+      s+=wash(1,-21,43,8,'#a87544',R,.7)+masonry(-32,-23-h,64,h,'#d99045',R,3.8);
+      if(built){
+        s+=repeat(11,i=>drawAt(-27+i*5.4,-23,
+          P('M-2 0V-13Q-2 -16 0 -17Q2 -16 2 -13V0Z','#593d36')+
+          P('M-1 0V-12Q-1 -15 0 -15L1 -13V0Z','#ad7152','none')));
+        s+=repeat(12,i=>drawAt(-30+i*5.4,-23,
+          RC(-.9,-18,1.8,18,'#f2d399')+RC(-1.4,-18,2.8,1.6,'#fbe3ae')+
+          RC(-1.3,-2,2.6,2,'#c79460')+CI(0,-21,1.15,'#317370')));
+        s+=RC(-30,-23,60,2,'#c99459')+RC(-26,-21,52,1.8,'#e1be87')+
+          repeat(5,i=>RC(-6-i,-20+i*1.6,12+i*2,1.6,'#f3d397'));
+      }
       if(built)s+=RC(-35,-50,70,4,'#b56a32')+dome(0,-50,14,'#188683')+lookout(-31,-23,32,'#216e71')+lookout(31,-23,32,'#216e71');
       if(festival)s+=dome(-17,-50,6,'#ffa537')+dome(17,-50,6,'#ffa537');
     }
     if(f===8){
+      s+=repeat(21,i=>CI(R()*102-51,-68+R()*58,.65+R()*.8,'white','none',0,` class="cl-snow" style="animation-delay:-${i*.83}s"`));
       for(let i=0;i<8;i++){
         const x=(i<4?-1:1)*(14+(i%4)*7),h=(built?24:13)+(i%4)*8;
         s+=P(`M${x-6} 9l2 -${h} 5 -10 5 13 -2 ${h-3}Z`,festival?'#70e6ed':'#85b9d0','#295378',.75)+P(`M${x+1} ${-h}l-1 ${h} -4 -${h-4}Z`,'#faffff','none');
       }
+      for(const d of [-1,1])s+=drawAt(d*33,11,P('M-16 0L-8 -4L-4 -1L4 -6L16 0L13 5L-11 4Z','#dae8e9','#556d7c',.4)+
+        P('M-12 0L-8 -4L-6 -1M-1 -2L4 -6L11 -2','none','#fff',1.3)+
+        repeat(8,i=>P(`M${-11+i*3} 2l2 -1`,'none','#7195ab',.48)));
       if(festival)s+=CI(0,1,21,'url(#clIce)','none');
     }
     if(f===7&&built){
@@ -312,8 +402,7 @@
       const approach=(st)=>{let o=apron(brow,16,R,'#a8a06e')+P('M-47 19 H47 L52 4 Q55 25 36 29 Q0 37 -36 29 Q-55 25 -52 4Z','#a9b27c','none',0)+P([...Array(26)].map((_,i)=>{const x=-46+i*3.6;return`M${f1(x)} 19.4 l.3 ${f1(2+(1-(x/50)**2)*6)}`;}).join(' '),'none','rgba(70,80,40,.5)',.3);
         o+=st===0?P(band,'#b8a27a','#7d6e58',.4)+reeds(-30,33,R,4)+reeds(26,34,R,4):P(band,'#8ec3c6','none',0)+P('M-55 6 Q-58 27 -37 31.4 Q0 40 37 31.4 Q58 27 55 6','none','rgba(40,74,90,.5)',.3)+P('M-54 5 Q-56.6 26 -36.6 30.2','none','rgba(40,74,90,.35)',.3)+ripple(-24,34,2.4)+ripple(18,35,2)+lily(-40,31,1.2)+lily(34,31.4,1.1,true)+lily(-48,20,1,true);
         o+=P(inner,'none',INK,.45)+P(outer,'none',INK,.5);
-        // The road winds down the hill from the drawbridge.
-        const road='M0 39 Q3 46 14 48 Q30 51 44 54';o+=P(road,'none','rgba(214,182,124,.96)',4.6)+P(road,'none','rgba(64,44,26,.8)',.55,' transform="translate(0 -2.4)"')+P(road,'none','rgba(64,44,26,.8)',.55,' transform="translate(0 2.4)"');
+        // The main sheet carries the single road to the foot of the drawbridge.
         if(st>=3)o+=RC(-4,19,8,20.6,'#a57c4c',INK,.4)+[...Array(13)].map((_,k)=>P(`M-4 ${f1(20.4+k*1.5)} h8`,'none','rgba(60,36,18,.5)',.25)).join('')+P('M-4 19 L-6 12 M4 19 L6 12','none','#3b3b3b',.35)+P('M-4 39.6 h8','none',INK,.5);
         else if(st>0)o+=P('M-4 20 l8 14 M4 20 l-8 14','none','#8b6a44',.6);
         return o;};
@@ -365,7 +454,7 @@
       s+=boats.map(([x,y,c,sail],i)=>bit(1.4+i*.12,`<g class="cl-moor" style="animation-delay:${-i*.8}s">${sail?sailboat(x,y,c,'#e8553a'):rowboat(x,y,c)}${ripple(x,y+2.4,4)}</g>`)).join('');
       s+=bit(1.8,lighthouse(false))+house+bit(2,lampPost(0,-2.6,8,-1)+lampPost(66,-2.6,8,1));
       s+=bit(2.1,gullSitting(4,-3.6)+gullSitting(36.4,-32.4)+person(14,-1.8,'#3f6fb0','#3b2f26',.8)+person(52,2,'#c0503a',null,.8))+bird(18,-40,0)+bird(30,-50,1.5)+bird(8,-56,3);
-      if(st>=4)s+=`<g class="cl-sail" style="--x:70px">${sailboat(64,44,'#c0503a','#f2c24e')}</g>`+bunting(0,-5,31.6,-32,2,['#c0503a','#e0b24a','#3f6fb0'])+bunting(36.4,-32,66,-5,2,['#2f8f8a','#f2c24e','#c0503a'])+flag(66,-2.6,'#c0503a',10);
+      if(st>=4)s+=`<g class="cl-sail" style="--x:42px">${sailboat(73,29,'#c0503a','#f2c24e')}</g>`+bunting(0,-5,31.6,-32,2,['#c0503a','#e0b24a','#3f6fb0'])+bunting(36.4,-32,66,-5,2,['#2f8f8a','#f2c24e','#c0503a'])+flag(66,-2.6,'#c0503a',10);
       return s;},
 
     // Twin Towers: two identical towers, stone by stone, reunited by a bridge in the sky.
@@ -399,7 +488,10 @@
         o+=[...Array(5)].map(()=>CI(x-14+R()*28,y-44-R()*26,.8,R()<.5?'#e8553a':'#f2c24e','none',0)).join('');
         o+=[-10,6,14].map(dx=>{const vx=x+dx,vy=y-42;return P(`M${vx} ${vy} q${f1((R()-.5)*3)} 8 ${f1((R()-.5)*2)} ${f1(14+R()*6)}`,'none','#4f7a3a',.45)+[0,1,2,3].map(j=>EL(vx+(j%2?.8:-.8),vy+3+j*3.4,.9,.5,'#5f9a4f')).join('');}).join('');
         return o;};
-      s+=trees.map(giant).join('');
+      for(const [x,y] of trees)s+=P(`M${x-11} ${y}l6 -6 10 1 7 6 -4 4 -12 1Z`,'#476053','#2a3934',.5)+
+        P(`M${x-10} ${y+.4}l7 3 12 -1`,'none','#96a772',1);
+      s+=trees.map(giant).join('')+P('M-46 2L-42 20M-43 2L-39 20','none','#614021',1.25)+
+        repeat(8,i=>P(`M${-46+i*.5} ${3+i*2.1}h4`,'none','#deb974',.8));
       const plat=([x,y])=>EL(x,y-26.4,9,2.8,'rgba(40,30,20,.25)')+EL(x,y-28,9,2.8,'#a9804f',INK,.5)+[...Array(8)].map((_,k)=>{const a=k/8*Math.PI;return P(`M${f1(x-Math.cos(a)*9)} ${f1(y-28+Math.sin(a)*.6)} L${x} ${y-28}`,'none','rgba(60,36,18,.35)',.2);}).join('')+[-9,-5,0,5,9].map(dx=>P(`M${x+dx} ${f1(y-28+Math.abs(dx)*-.05)} v-3.4`,'none',INK,.35)).join('')+P(`M${x-9} ${y-31.4} Q${x} ${y-29.4} ${x+9} ${y-31.4}`,'none','#8b6a44',.4);
       const ladder=([x,y])=>P(`M${x+3} ${y-1} V${y-26} M${x+5} ${y-1} V${y-26}`,'none','#6b4527',.4)+[...Array(8)].map((_,k)=>P(`M${x+3} ${y-3-k*3} h2`,'none','#6b4527',.35)).join('');
       const span=(a,b,broken)=>{const x1=a[0]+9,y1=a[1]-28,x2=b[0]-9,y2=b[1]-28,mx=(x1+x2)/2,my=Math.max(y1,y2)+7;let o='';
@@ -427,7 +519,12 @@
       const rows=[0,1,2,3].map(r=>({y:-20+r*10.5,k:.7+r*.12,dx:r*2})),stones=[];rows.forEach((row,r)=>{for(let c=0;c<4;c++)stones.push({x:(c-1.5)*15*row.k+row.dx,y:row.y,k:row.k,r,c});});
       const corner=(r,c)=>{const row=rows[r];return[(c-1.5)*15*row.k+row.dx,row.y];};
       const ground=`M${corner(0,0)[0]-9} ${rows[0].y-3}L${corner(0,3)[0]+9} ${rows[0].y-3}L${corner(3,3)[0]+13} ${rows[3].y+5}L${corner(3,0)[0]-13} ${rows[3].y+5}Z`;
-      s+=wash(4,-4,54,28,'#b9bb8c',R,.6)+P(ground,'#cfc9a6','none',0,' opacity=".55"')+tufts(4,-2,56,28,30,R);
+      s+=P(ground,'#c2b698','#604c36',.5);
+      const stoneR=CW.rng(412);
+      for(let row=0;row<4;row++)for(let col=0;col<4;col++){
+        const here=stones[row*4+col],w=here.k*7.25;
+        s+=drawAt(here.x,here.y,P(`M${-w} 1h${2*w}l-2 -8h${-2*w+2}Z`,shade('#d9cdad',-stoneR()*.19),'#867457',.36));
+      }
       // Paving: a four-by-four grid of squares between the stones.
       let pave='';for(let r=0;r<4;r++){const a=rows[r];pave+=P(`M${f1((-2)*15*a.k+a.dx)} ${f1(a.y+2)} H${f1(2*15*a.k+a.dx)}`,'none','rgba(110,100,70,.4)',.35);}
       for(let c=0;c<=4;c++)pave+=P(`M${f1((c-2)*15*rows[0].k+rows[0].dx)} ${f1(rows[0].y+2)} L${f1((c-2)*15*rows[3].k+rows[3].dx)} ${f1(rows[3].y+2)}`,'none','rgba(110,100,70,.4)',.35);
@@ -447,10 +544,15 @@
       if(st<3)return s+bit(1.2,P('M-34 22 l5 -9 M-32 20 h6','none','#6b4527',.7)+P('M-34 13 q2 -1 4 0','none',INK,.3)+RC(40,14,5,3,'#bdb5a2',INK,.35)+RC(41,11,3,3,'#bdb5a2',INK,.35)+P('M38 17 l-3 3 M46 17 l3 3','none','#8b6a44',.5)+person(-26,24,'#6d8a4a','#3b2f26',.8));
       if(COLLECT)for(const p of stones)COLLECT.push(['c',p.x-.8*p.k,p.y-5.4*p.k,4*p.k]);
       s+=stones.map((p,i)=>`<rect x="${f1(p.x-1.4*p.k)}" y="${f1(p.y-6*p.k)}" width="${f1(1.2*p.k)}" height="${f1(1.2*p.k)}" fill="#f2c24e" class="cl-rune" style="animation-delay:${-(i%4)*.5}s"/>`).join('');
-      // Sheep grazing among the stones, and a cairn.
-      s+=bit(2.1,[[-34,4],[40,14],[-24,24]].map(([x,y],i)=>shadow(x+1,y+.3,2.4)+EL(x,y-1.4,2.2,1.4,'#f6f2ea',INK,.3)+EL(x+(i%2?-2.2:2.2),y-1.8,.9,.7,'#3b2f26')+P(`M${x-1} ${y-.2} v1 M${x+1} ${y-.2} v1`,'none','#3b2f26',.35)).join('')+[0,1,2,3].map(k=>EL(-38,14-k*1.3,2.2-k*.4,.8,shade('#bdb5a2',k*.06),INK,.25)).join(''));
+      // A tiny pasture to the east, beyond the ramparts.
+      s+=wash(52,6,12,10,'#919d5b',R,.9)+tufts(52,6,11,8,12,R);
+      s+=bit(2.1,[[48,4],[56,7],[50,11]].map(([x,y],i)=>shadow(x+1,y+.3,2.4)+EL(x,y-1.4,2.2,1.4,'#f6f2ea',INK,.3)+EL(x+(i%2?-2.2:2.2),y-1.8,.9,.7,'#3b2f26')+P(`M${x-1} ${y-.2} v1 M${x+1} ${y-.2} v1`,'none','#3b2f26',.35)).join('')+[0,1,2,3].map(k=>EL(-45,16-k*1.3,2.2-k*.4,.8,shade('#bdb5a2',k*.06),INK,.25)).join(''));
       if(st>=4){let g='';for(let r=0;r<4;r++){const a=stones[r*4],b=stones[r*4+3];g+=P(`M${f1(a.x)} ${f1(a.y-5*a.k)} H${f1(b.x)}`,'none','#f2c24e',.5,' opacity=".6"');}for(let c=0;c<4;c++){const a=stones[c],b=stones[12+c];g+=P(`M${f1(a.x)} ${f1(a.y-5*a.k)} L${f1(b.x)} ${f1(b.y-5*b.k)}`,'none','#f2c24e',.5,' opacity=".6"');}
         s+=`<g class="cl-beacon">${g}<circle cx="7" cy="-26" r="12" fill="url(#clLamp)" class="cl-orbglow"/>${P('M7 -20 l-3 -6 l3 -6 l3 6z','#bfe8ff',INK,.45)}</g>`;}
+      for(const sign of [-1,1]){
+        const x=sign*36;
+        s+=watchtower(x,15,15,'#526b72',st===4)+tufts(x,25,9,3,6,R)+canopy(x+sign*6,22,3.5,'#758449',R,4);
+      }
       return s;},
 
     // Nine Ninja Temple: a three-tier pagoda, courtyard, koi pond; ten hooks, nine lanterns lit.
@@ -491,8 +593,12 @@
 
     // Six Circuit: the sun engine; boiler, pistons, pipes and gauges, five gears and one great wheel.
     6(st,R){let s='';
-      const gear=(x,y,r,teeth,cls='',col='#c9a36a')=>`<g transform="translate(${x} ${y})"><g class="${cls}">${[...Array(teeth)].map((_,i)=>RC(-1.1,-r-2,2.2,2.6,shade(col,-.15),INK,.3,` transform="rotate(${f1(i/teeth*360)})"`)).join('')}${CI(0,0,r,col,INK,.5)}${CI(0,0,r*.72,'none',shade(col,-.3),.4)}${[...Array(6)].map((_,k)=>P(`M0 0 L0 ${f1(-r*.8)}`,'none',shade(col,-.4),.8,` transform="rotate(${k*60})"`)).join('')}${CI(0,0,r*.28,shade(col,-.35),INK,.4)}${[...Array(8)].map((_,k)=>CI(Math.cos(k/8*TAU)*r*.86,Math.sin(k/8*TAU)*r*.86,.3,'#5a4028','none',0)).join('')}</g></g>`;
+      const gear=(x,y,r,teeth,cls='',col='#c9a36a')=>`<g transform="translate(${x} ${y})"><g class="${cls}">${[...Array(teeth)].map((_,i)=>RC(-1.1,-r-2,2.2,2.6,shade(col,-.15),INK,.3,` transform="rotate(${f1(i/teeth*360)})"`)).join('')}${CI(0,0,r,col,INK,.5)}${CI(0,0,r*.72,'#765335',shade(col,-.3),.65)}${CI(0,0,r*.69,'#ae8150','#d3ad6a',.44)}${repeat(6,k=>P(`M1.8 ${-r*.22}L${r*.44} ${-r*.49}Q${r*.32} ${-r*.66} 1 ${-r*.65}Z`,'#4b392a','#e0b271',.43,` transform="rotate(${k*60})"`))}${[...Array(6)].map((_,k)=>P(`M0 0 L0 ${f1(-r*.8)}`,'none',shade(col,-.4),.8,` transform="rotate(${k*60})"`)).join('')}${CI(0,0,r*.28,shade(col,-.35),INK,.4)}${[...Array(8)].map((_,k)=>CI(Math.cos(k/8*TAU)*r*.86,Math.sin(k/8*TAU)*r*.86,.3,'#5a4028','none',0)).join('')}</g></g>`;
       s+=P('M-42 14 H42 L36 4 H-36Z','#b8925e',INK,.45)+[...Array(12)].map((_,k)=>CI(-36+k*6.4,9,.35,'#5a4028','none',0)).join('')+P('M-40 14 H40','none','rgba(40,25,10,.4)',.8);
+      s+=masonry(-41,14,82,3.4,'#9b8065',R,3.4)+RC(-42,13,84,1.6,'#c8a576')+
+        repeat(15,i=>P(`M${-37+i*5} 13l1 -8`,'none','#5e432a',.37))+
+        repeat(3,i=>RC(-9-i,14+i*1.7,12+2*i,1.7,'#c9b48d'))+
+        barrel(-34,13)+crate(-29,13)+tufts(32,19,9,3,6,R);
       if(st===0)return s+`<g transform="translate(-6 10) rotate(80) scale(1 .45)" opacity=".85">${gear(0,0,14,16,'','#a8a098')}</g>`+[[16,8,4],[26,9,3.4],[-24,9,3]].map(([x,y,r])=>`<g opacity=".8">${gear(x,y,r,8,'','#a8a098')}</g>`).join('')+P('M18 6 v-12 l3 -2 M30 6 v-8','none','#8a8274',1.2);
       // Trusses carrying the great wheel.
       s+=bit(.2,P('M-8 6 L0 -18 L8 6 M-14 6 L0 -18 L14 6 M-11 -2 H11 M-6 -10 H6','none','#6b4527',1.1)+P('M-8 6 L3 -10 M8 6 L-3 -10','none','#6b4527',.4));
@@ -543,7 +649,7 @@
       s+=bit(.3,[[8,14,5],[12,12,4]].map(([x,y,r])=>CI(x,y,r,'#dce8ee','#5f7f90',.5)).join('')+P('M-24 14 l6 -8 M-22 12 l2 3','none','#6b4527',.8));
       if(st<3)return s+bit(.6,P('M18 18 h14 l2 -2','none','#6b4527',1)+RC(19,13,11,3,'#dce8ee','#5f7f90',.45)+P('M22 13 v3 M26 13 v3','none','#5f7f90',.35)+P('M32 16 l6 -3','none','#6b4527',.5))+lamp(-18,16,7)+snow+icicles;
       light(0,4,16);
-      s+=bit(.9,P(mouth,'url(#clIce)','none',0,' class="cl-orbglow"')+[[-6,10,3],[4,6,2.4],[0,12,2]].map(([x,y,h])=>crystal(x,y,h,'#e6f7ff')).join(''))+icicles;
+      s+=bit(.9,P(mouth,'url(#clIce)','none',0,' opacity=".44"')+CI(0,8,7,'url(#clOrb)','none',0,' class="cl-orbglow"')+[[-6,10,3],[4,6,2.4],[0,12,2]].map(([x,y,h])=>crystal(x,y,h,'#e6f7ff')).join(''))+icicles;
       // Eight clusters: one, then two, then four, then eight crystals growing around the mouth.
       const cr=[[-24,14,9,1],[22,14,9,2],[-32,8,7,3],[-18,6,6,4],[28,8,7,3],[34,12,6,2],[-8,17,5,2],[8,17,5,3]];
       s+=cr.map(([x,y,h,n],i)=>bit(1.2+i*.1,cluster(x,y,h,n,i%2?'#b8b0f0':'#a8d8f0'))).join('');
@@ -551,18 +657,21 @@
       // A sledge of supplies and footprints to the door; a snowy owl on the ice.
       s+=bit(2.1,P('M26 22 h12 q2 0 2 -2','none','#6b4527',.8)+crate(30,20.6,.8)+barrel(35,20.8,.7)+P('M26 20 l-10 -3','none','#8b6a44',.3)+[...Array(6)].map((_,k)=>EL(12-k*3,20+k*.4,.6,.35,'rgba(90,120,140,.5)')).join('')+EL(-30,-10,1.6,2,'#fbfdff',INK,.3)+CI(-30,-12.4,1.2,'#fbfdff',INK,.3)+CI(-30.4,-12.6,.25,'#e0b24a','none',0)+CI(-29.6,-12.6,.25,'#e0b24a','none',0));
       s+=`<g class="cl-sparkle">${[...Array(8)].map((_,i)=>`<path d="M${f1(-34+i*9.6)} ${f1(-22+(i%3)*8)} l.8 -2 l.8 2 l2 .8 l-2 .8 l-.8 2 l-.8 -2 l-2 -.8z" fill="#fff" style="animation-delay:${-i*.5}s" class="cl-twinkle"/>`).join('')}</g>`;
-      if(st>=4)s+=`<g class="cl-aurora">${['#6ef2c1','#7fb8ff','#c69cff'].map((c,i)=>`<path d="M-54 ${-50-i*6} Q-20 ${-66-i*6} 0 ${-52-i*6} T54 ${-56-i*6}" stroke="${c}" stroke-width="6" fill="none" opacity=".3" style="animation-delay:${-i*2}s"/>`).join('')}</g>`+flag(0,-38,'#7fb8ff',8);
+      if(st>=4)s+=`<g class="cl-aurora">${['#6ef2c1','#7fb8ff','#c69cff'].map((c,i)=>`<path d="M-54 ${-50-i*6} Q-20 ${-66-i*6} 0 ${-52-i*6} T54 ${-56-i*6}" stroke="${c}" stroke-width="6" fill="none" opacity=".3" style="animation-delay:${-i*2}s"/>`).join('')}</g>`+flag(0,-18,'#4a89ad',11);
       return s;},
 
     // Seven Storm Peak: the stone refuge, snow on its roof, woodpile and bell, and the beacon.
     7(st,R){let s='';
       const sky=[[-52,20],[-44,10],[-36,6],[-30,-2],[-22,-10],[-16,-8],[-10,-12],[-4,-7],[4,-14],[10,-18],[16,-24],[21,-20],[26,-14],[33,-6],[40,2],[46,10],[54,20]];
       s+=wash(0,17,62,10,'#a8a0a6',R,.55);
+      s+=apron([[-48,19],[-23,21],[3,22],[30,21],[47,20]],7,R,'#877a6a');
       s+=P('M'+sky.map(p=>p.join(' ')).join('L')+'L50 22 Q0 26 -50 22Z','#b8b0b6','none',0);
       s+=[[-22,-10,-10,20,-2,20],[16,-24,30,20,44,20],[-4,-7,6,20,12,20],[40,2,50,20,54,20]].map(([x1,y1,x2,y2,x3,y3])=>P(`M${x1} ${y1} L${x2} ${y2} L${x3} ${y3} Z`,'rgba(46,38,62,.3)','none',0)).join('');
       s+=[...Array(14)].map(()=>{const x=-40+R()*80,y=-2+R()*18;return P(`M${f1(x)} ${f1(y)} l${f1(1.4+R()*2.6)} ${f1(2.4+R()*3)}`,'none','rgba(46,38,62,.42)',.3);}).join('');
       s+=P('M'+sky.map(p=>p.join(' ')).join('L'),'none',INK,.6)+P('M-30 -2 L-22 -10 L-16 -8 L-10 -12 L-4 -7 L4 -14 L10 -18 L16 -24 L21 -20 L26 -14','none','#fbfdff',1.5)+P('M-26 -5 l3 2 M8 -15 l2 3 M18 -21 l2 4','none','#fbfdff',.8);
       s+=[[-44,19,3],[46,19,2.6],[-26,20,2]].map(([x,y,r])=>P(`M${x-r} ${y} l${r*.4} ${-r*.9} l${r} ${-r*.3} l${r*.6} ${r*1.2}z`,'#a8a0a6',INK,.35)).join('')+tufts(0,19,48,4,16,R,'#7a7a58');
+      s+=P('M-2 12Q5 18 -2 26','none','#84693c',3.8)+P('M-2 12Q5 18 -2 26','none','#ded1b6',3)+
+        repeat(13,i=>P(`M${-28+i*4.8} ${21+R()*2}l-1.7 -1 1 -1.5 2.4 .3 1 1.6Z`,'#928783',INK,.33));
       const cloud=(bolt=true)=>`<g class="cl-storm">${P('M-32 -40 q-9 0 -9 -6.5 q0 -7.5 10 -7.5 q3 -8.5 14 -6.5 q7.5 -6.5 16 1 q10 -2 12 6.5 q7.5 1 6.5 7.5 q0 5.5 -8.5 5.5z','#6a6478','#3b3448',.6)+P('M-28 -44 q6 -3 12 0 M-6 -50 q6 -3 12 0','none','rgba(255,255,255,.25)',.6)+`<g class="cl-rain">${[...Array(12)].map((_,k)=>P(`M${-34+k*5.4} -34 l-2 6`,'none','#8aa0c0',.35)).join('')}</g>`+(bolt?`<path class="cl-bolt" d="M-6 -32 l-4 9 h4 l-3 9 l9 -12 h-4 l3 -6z" fill="#fff4a8" stroke="#8a6a18" stroke-width=".4"/>`:'')}</g>`;
       const lodgeWalls=(ok)=>shadow(4,13.4,20,2.4)+P('M14 12 l6 -3.6 v-13 l-6 3.6z','#aea48c',INK,.45)+masonry(-14,-2,28,14,'#cfc4ab',R,2.2)+P('M-14 12 V-2 H14 V12','none',INK,.55)+(ok?'':P('M-14 -2 l4 -3 l3 2 l4 -4','none','#8a8274',.8));
       if(st===0)return s+cloud()+lodgeWalls(false)+[[-24,16],[22,16]].map(([x,y])=>[0,1,2].map(k=>RC(x+k*2.4-2,y-k*1.1,2.4,1.6,'#c9bca0',INK,.25)).join('')).join('');

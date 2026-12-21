@@ -5,7 +5,7 @@
   const CW=root.ChartWorld;
   function pin(family,name,stars,open,here,guardian,avatar){
     const earned='★'.repeat(stars),left='☆'.repeat(3-stars);
-    return `<button class="realm-bubble atlas-stop" type="button">
+    return `<button class="realm-bubble atlas-stop" data-family="${family}" type="button">
       <span class="atlas-seal">×${family}</span>
       <span class="atlas-name"><span class="nm">${name}</span>${open?`<span class="atlas-stars" aria-hidden="true">${earned}<i>${left}</i></span>`:''}</span>
       <span class="atlas-guide" aria-hidden="true">${guardian}</span>
@@ -57,24 +57,28 @@
       if(f===7)y=Math.max(y,CW.NODES[13].y*scale+50);
       if(f===8)y=Math.max(y,CW.NODES[13].y*scale+98);
       add(x,y,w,h);
-      placements.push({node,el,f,x,y,offset:x+inset-n.x*scale,rise:y-n.y*scale});
-      for(const q of site(f))add(q.x*scale-inset,q.y*scale,60*scale,62*scale,1);
+      const g=el.querySelector('.atlas-guide');
+      placements.push({node,g,s:g.offsetWidth,w,h,x,y,offset:x+inset-n.x*scale,rise:y-n.y*scale});
+      for(const q of site(f))add(q.x*scale-inset,q.y*scale,Math.max(32,60*scale),Math.max(32,62*scale),3);
     });
+    // Guide portraits should leave the approaches, wings and roofs visible too.
+    for(const [cx,top,foot,a,b] of CW.GROUNDS){
+      add(cx*scale-inset,(top+foot)*.5*scale,(a+b)*scale,(foot-top)*scale,2);
+    }
     add(CW.NODES[13].x*scale-inset,CW.NODES[13].y*scale,118,54);
-    for(const {el,node,x,y,offset,rise} of placements){
+    for(const {node,g,s,w,h,x,y,offset,rise} of placements){
       node.style.marginLeft=offset+'px';
       node.style.marginTop=rise+'px';
       const player=node.querySelector('.map-you');
       const side=x+inset>width/2?-1:1;
       const bound=width-2*inset;
       if(player){
-        const d=side*(el.offsetWidth/2+26);
+        const d=side*(w/2+26);
         const p=chooseSpot(x,y,38,54,bound,obstacles,[[d,0],[d,25],[d,-30],[0,54],[0,-54],[-d,0],[d,56],[-d,55]]);
         player.style.left=(p.x-x)+'px';player.style.top=(p.y-y)+'px';obstacles.push(p);
       }
-      const g=el.querySelector('.atlas-guide'),s=g.offsetWidth;
-      const dy=(s+el.offsetHeight)/2-1;
-      const dx=side*(el.offsetWidth/2+s/2);
+      const dy=(s+h)/2-1;
+      const dx=side*(w+s)/2;
       const spot=chooseSpot(x,y,s*.85,s*.9,bound,obstacles,[[0,-dy],[side*25,-dy],[-side*22,-dy],[dx,-8],[0,dy],[-dx,0],[dx,22],[dx,-30],[side*42,dy],[dx,dy],[-dx,dy]]);
       g.style.left='calc(50% + '+(spot.x-x)+'px)';g.style.top='calc(50% + '+(spot.y-y)+'px)';
       obstacles.push(spot);

@@ -4,7 +4,7 @@
    paint() is a generator: the caller decides how much to draw per slice. */
 (function(root){
   'use strict';
-  const VERSION=17; // bump whenever the drawing changes, so cached charts are redrawn
+  const VERSION=21; // bump whenever the drawing changes, so cached charts are redrawn
   const TAU=Math.PI*2,INK='rgba(52,36,22,.95)',INK2='rgba(52,36,22,.5)';
   // The season the map is painted in (0.38): spring blossom, summer green, autumn gold, winter snow.
   let SEASON='summer';
@@ -153,7 +153,7 @@
       ctx.fillStyle='rgba(58,84,42,.42)';for(const[dx,dy,rr]of bl){if(dx<-r*.1&&dy<-r*1.1)continue;ctx.beginPath();ctx.arc(x+dx+rr*.3,y+dy+rr*.3,rr*.72,0,TAU);ctx.fill();}
       ctx.fillStyle='rgba(214,226,160,.6)';ctx.beginPath();ctx.arc(x-r*.3,y-r*1.35,r*.24,0,TAU);ctx.fill();
       if(SEASON==='spring'&&R()<.55)for(let i=0;i<6;i++){ctx.fillStyle=i%2?'#f6d8e2':'#fff6f0';ctx.beginPath();ctx.arc(x+(R()-.5)*r*1.4,y-r*(.6+R()*.9),.75,0,TAU);ctx.fill();}
-      if(SEASON==='winter'){ctx.fillStyle=x<0||y<940?'rgba(252,252,250,.9)':'rgba(219,235,203,.45)';for(const[dx,dy,rr]of bl){ctx.beginPath();ctx.ellipse(x+dx-rr*.2,y+dy-rr*.5,rr*.55,rr*.28,0,0,TAU);ctx.fill();}}},
+      if(SEASON==='winter'){ctx.fillStyle=y<940?'rgba(252,252,250,.9)':'rgba(219,235,203,.45)';for(const[dx,dy,rr]of bl){ctx.beginPath();ctx.ellipse(x+dx-rr*.2,y+dy-rr*.5,rr*.55,rr*.28,0,0,TAU);ctx.fill();}}},
     jungle(ctx,x,y,s,R){const r=7*s,bl=[[-r*.45,-r*.9,r*.66],[r*.5,-r*.95,r*.64],[0,-r*1.35,r*.72],[-r*.1,-r*.75,r*.55]];shadowAt(ctx,x+3*s,y+1,8*s,2.6*s,.2);
       ctx.strokeStyle='rgba(26,46,28,.95)';ctx.lineWidth=1.4;for(const[dx,dy,rr]of bl){ctx.beginPath();ctx.arc(x+dx,y+dy,rr,0,TAU);ctx.stroke();}
       ctx.fillStyle='#5f9656';for(const[dx,dy,rr]of bl){ctx.beginPath();ctx.arc(x+dx,y+dy,rr,0,TAU);ctx.fill();}
@@ -210,9 +210,28 @@
     ctx.fillStyle=col[0];ctx.beginPath();ctx.moveTo(x-w/2,y);ctx.quadraticCurveTo(x,y-h*2,x+w/2,y);ctx.closePath();ctx.fill();
     ctx.save();ctx.clip();ctx.fillStyle=col[1];ctx.beginPath();ctx.moveTo(x+w*.05,y-h);ctx.quadraticCurveTo(x+w*.3,y-h*1.2,x+w/2,y);ctx.lineTo(x+w*.1,y);ctx.fill();ctx.strokeStyle='rgba(40,30,24,.4)';ctx.lineWidth=.4;ctx.beginPath();for(let i=0;i<6;i++){const px=x+w*(.06+i*.075);ctx.moveTo(px,y-h*(1-i*.14));ctx.lineTo(px+2,y);}ctx.stroke();ctx.restore();
     ctx.strokeStyle=INK;ctx.lineWidth=.75;ctx.beginPath();ctx.moveTo(x-w/2,y);ctx.quadraticCurveTo(x,y-h*2,x+w/2,y);ctx.stroke();}
-  function mesa(ctx,m,R){const{x,y,w,h}=m,t=w*.62,pts=[[x-w/2,y],[x-t/2,y-h],[x+t/2,y-h],[x+w/2,y]];shadowAt(ctx,x+w*.25,y+1,w*.6,2.4,.18);poly(ctx,pts,'#d7a878');poly(ctx,[[x+t*.1,y-h],[x+t/2,y-h],[x+w/2,y],[x+w*.12,y]],'#a8704a');
-    clip(ctx,pts,()=>{ctx.strokeStyle='rgba(90,50,30,.5)';ctx.lineWidth=.45;ctx.beginPath();for(let k=1;k<5;k++){const yy=y-h+k*h/5;ctx.moveTo(x-w/2,yy+(R()-.5));ctx.lineTo(x+w/2,yy+(R()-.5));}ctx.stroke();});
-    poly(ctx,[[x-t/2-1,y-h],[x+t/2+1,y-h],[x+t/2,y-h-2.4],[x-t/2,y-h-2.4]],'#e8c59a',INK,.5);poly(ctx,pts,null,INK,.8);}
+  // Broken sandstone ledges, with short vertical fissures across the bedding.
+  function mesa(ctx,m,R){
+    const {x,y,w,h}=m,point=(u,v)=>[x+u*w,y-v*h];
+    const shape=pts=>pts.map(([u,v])=>point(u,v));
+    const face=shape([[-.51,0],[-.35,.28],[-.31,.65],[-.22,.74],[-.21,1],[.22,.94],[.27,.64],[.36,.56],[.4,.24],[.51,0]]);
+    shadowAt(ctx,x+w*.12,y,w*.55,2.2,.15);
+    poly(ctx,face,'#cfa173');
+    clip(ctx,face,()=>{
+      poly(ctx,shape([[.08,1],[.14,.76],[.08,.53],[.24,.22],[.18,0],[.6,0],[.6,1]]),'#a57150');
+      for(let k=1;k<=4;k++){
+        const v=k*.19+(R()-.5)*.065,u=R()*.32-.18;
+        seg(ctx,point(-.45,v),point(u,v+.04),.45);
+        seg(ctx,point(u,v+.04),point(.45,v-.03),.45);
+        seg(ctx,point(u,v+.04),point(u-.035,v-.13),.46);
+        seg(ctx,point(u+.01,v+.05),point(u+.12,v+.03),.6,'#efd2a0');
+      }
+      for(let i=0;i<7;i++)seg(ctx,point(.18+i*.033,.86-i*.07),point(.23+i*.033,.48-i*.07),.32);
+    });
+    poly(ctx,face,null,'#755338',.6);
+    poly(ctx,shape([[-.26,.98],[-.18,1.09],[.03,1.12],[.21,1.06],[.26,.94],[-.04,.92]]),'#eac99a','#714e32',.55);
+    for(const u of [-.41,-.27,.34])poly(ctx,shape([[u-.08,0],[u-.025,.14],[u+.02,.16],[u+.09,0]]),'#bf9469',INK2,.4);
+  }
   function dune(ctx,m){const{x,y,w,h}=m;ctx.fillStyle='rgba(236,208,150,.9)';ctx.beginPath();ctx.moveTo(x-w/2,y);ctx.quadraticCurveTo(x-w*.1,y-h*1.6,x+w/2,y-h*.2);ctx.quadraticCurveTo(x+w*.1,y-h*.4,x-w/2,y);ctx.fill();
     ctx.fillStyle='rgba(190,146,90,.55)';ctx.beginPath();ctx.moveTo(x-w*.05,y-h*.78);ctx.quadraticCurveTo(x+w*.25,y-h*.6,x+w/2,y-h*.2);ctx.quadraticCurveTo(x+w*.1,y-h*.25,x-w*.05,y-h*.78);ctx.fill();
     ctx.strokeStyle='rgba(110,78,44,.8)';ctx.lineWidth=.6;ctx.beginPath();ctx.moveTo(x-w/2,y);ctx.quadraticCurveTo(x-w*.1,y-h*1.6,x+w/2,y-h*.2);ctx.stroke();}
@@ -285,11 +304,12 @@
     for(let i=0;i<140;i++){const x=R()*W,y=R()*H;if(world.landAt(x,y)<10||world.waterAt(x,y)>0)continue;const r=50+R()*110,c=world.washAt(x,y),k=R()<.5?.84:1.1,g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,`rgba(${c[0]*k|0},${c[1]*k|0},${c[2]*k|0},.1)`);g.addColorStop(.7,`rgba(${c[0]*k|0},${c[1]*k|0},${c[2]*k|0},.08)`);g.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(x,y,r,r*(.5+R()*.4),R()*Math.PI,0,TAU);ctx.fill();}
     yield 'wash';
     const onLand=(x,y)=>world.landAt(x,y)>6&&world.waterAt(x,y)<-3;
+    const reserved=opts.valley?()=>false:CW.onGround;
     // 3. Patchwork fields around Ten City.
     {const [cx,cy]=opts.fields||[190,1420],rot=-.32,cs=Math.cos(rot),sn=Math.sin(rot),vert=(i,j)=>{const u=i*30+(N[1](i*.7,j*.7)-.5)*14,v=j*22+(N[3](i*.7+3,j*.7)-.5)*10;return[cx+u*cs-v*sn,cy+u*sn+v*cs];};
       const cols=['rgba(222,198,118,.5)','rgba(168,188,104,.5)','rgba(196,160,108,.45)','rgba(206,202,138,.5)','rgba(150,176,98,.45)'];
       for(let j=-9;j<9;j++)for(let i=-7;i<7;i++){const q=[vert(i,j),vert(i+1,j),vert(i+1,j+1),vert(i,j+1)],m=[(q[0][0]+q[2][0])/2,(q[0][1]+q[2][1])/2];
-        if(world.kindAt(m[0],m[1])!=='fields'||!q.every(([x,y])=>onLand(x,y)&&world.waterAt(x,y)<-10)||Math.hypot(m[0]-cx,m[1]-cy)<60)continue;
+        if(reserved(m[0],m[1]+18,38,36)||world.kindAt(m[0],m[1])!=='fields'||!q.every(([x,y])=>onLand(x,y)&&world.waterAt(x,y)<-10)||Math.hypot(m[0]-cx,m[1]-cy)<60)continue;
         const col=cols[Math.floor(R()*cols.length)];poly(ctx,q,col);
         clip(ctx,q,()=>{const a=R()<.5?rot:rot+Math.PI/2,ca=Math.cos(a),sa=Math.sin(a);ctx.strokeStyle='rgba(110,86,50,.28)';ctx.lineWidth=.45;ctx.beginPath();for(let t=-26;t<=26;t+=2.6){ctx.moveTo(m[0]-ca*30-sa*t,m[1]-sa*30+ca*t);ctx.lineTo(m[0]+ca*30-sa*t,m[1]+sa*30+ca*t);}ctx.stroke();});
         ctx.strokeStyle='rgba(70,90,48,.55)';ctx.lineWidth=.9;path(ctx,q);ctx.stroke();
@@ -297,7 +317,7 @@
     // Hedged fields beside the farms and villages.
     for(const[cx,cy,rot,cols,rows]of world.FIELD_PATCHES){const cw=20,chh=14,cs=Math.cos(rot),sn=Math.sin(rot),vert=(i,j)=>{const u=(i-cols/2)*cw+(N[1](i*.7+cx*.01,j*.7)-.5)*6,v=(j-rows/2)*chh+(N[3](i*.7,j*.7+cy*.01)-.5)*5;return[cx+u*cs-v*sn,cy+u*sn+v*cs];};
       const cols2=['rgba(222,198,118,.5)','rgba(168,188,104,.5)','rgba(196,160,108,.45)','rgba(206,202,138,.5)','rgba(150,176,98,.45)'];
-      for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){const q=[vert(i,j),vert(i+1,j),vert(i+1,j+1),vert(i,j+1)],m=[(q[0][0]+q[2][0])/2,(q[0][1]+q[2][1])/2];if(!q.every(([x,y])=>onLand(x,y)&&world.waterAt(x,y)<-6))continue;
+      for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){const q=[vert(i,j),vert(i+1,j),vert(i+1,j+1),vert(i,j+1)],m=[(q[0][0]+q[2][0])/2,(q[0][1]+q[2][1])/2];if(reserved(m[0],m[1]+10,24,20)||!q.every(([x,y])=>onLand(x,y)&&world.waterAt(x,y)<-6))continue;
         poly(ctx,q,cols2[Math.floor(R()*cols2.length)]);clip(ctx,q,()=>{const a=R()<.5?rot:rot+Math.PI/2,ca=Math.cos(a),sa=Math.sin(a);ctx.strokeStyle='rgba(110,86,50,.28)';ctx.lineWidth=.45;ctx.beginPath();for(let t=-16;t<=16;t+=2.4){ctx.moveTo(m[0]-ca*20-sa*t,m[1]-sa*20+ca*t);ctx.lineTo(m[0]+ca*20-sa*t,m[1]+sa*20+ca*t);}ctx.stroke();});
         ctx.strokeStyle='rgba(70,90,48,.55)';ctx.lineWidth=.9;path(ctx,q);ctx.stroke();ctx.fillStyle='rgba(84,112,62,.85)';for(let e=0;e<4;e++){const a=q[e],b2=q[(e+1)%4];for(let t=.15;t<1;t+=.3){if(R()<.5)continue;const p2=lerp(a,b2,t);ctx.beginPath();ctx.arc(p2[0],p2[1],1.2+R()*.8,0,TAU);ctx.fill();}}}}
     yield 'fields';
@@ -391,6 +411,23 @@
         }
       }
     }
+    // Broken grass at the verge and grit in the wheel tracks. Keep the
+    // larger stones and the greenery out of the stream bed.
+    if(!opts.valley){
+      const roadR=CW.rng(286);
+      for(const road of lowRoads)for(let i=2;i<road.length-2;i++){
+        const [x,y]=road[i];
+        if(world.waterAt(x,y)>-5)continue;
+        const sign=roadR()<.5?-1:1;
+        const [u,v]=side(road,i,sign*(1.25+roadR()));
+        seg(ctx,[u,v],[u+.62,v+.33],.54,i%2?'#785835a6':'#fff2cb');
+        if(roadR()<.45){
+          const [a,b]=side(road,i,sign*(4+roadR()*1.5));
+          seg(ctx,[a,b],[a-.8,b-1.3],.4,'#6e714b');
+          seg(ctx,[a,b],[a+.44,b-1.6],.44,'#807442');
+        }
+      }
+    }
     // Crossings, drawn from above so they read on the chart.
     for(const c of world.crossings){if(c.kind==='landmark')continue;const e=4,L=c.len;ctx.save();ctx.translate(c.a[0],c.a[1]);ctx.rotate(c.angle);
       if(c.kind==='stone'){ctx.fillStyle='rgba(20,40,50,.3)';ctx.fillRect(-e+2,5,L+2*e-4,3.2);ctx.fillStyle='#dccfae';ctx.fillRect(-e,-4.4,L+2*e,8.8);ctx.strokeStyle='rgba(52,36,22,.35)';ctx.lineWidth=.35;ctx.beginPath();for(let x=-e+2.5;x<L+e;x+=3.2){ctx.moveTo(x,-2.6);ctx.lineTo(x,2.6);}ctx.stroke();
@@ -401,6 +438,24 @@
         ctx.strokeStyle=INK;ctx.lineWidth=.55;ctx.beginPath();ctx.moveTo(-e,-3.6);ctx.lineTo(L+e,-3.6);ctx.moveTo(-e,3.6);ctx.lineTo(L+e,3.6);ctx.stroke();ctx.fillStyle='#5b3f28';for(let x=-e;x<=L+e;x+=5){ctx.fillRect(x-.6,-4.2,1.2,1.2);ctx.fillRect(x-.6,3,1.2,1.2);}}
       else if(c.kind==='ford'){const n=Math.max(3,Math.round(L/3.6));for(let i=0;i<=n;i++){const x=L*i/n,y=(R()-.5)*1.6;ctx.fillStyle='#c3baa6';ctx.beginPath();ctx.ellipse(x,y,1.9,1.4,R(),0,TAU);ctx.fill();ctx.strokeStyle=INK;ctx.lineWidth=.4;ctx.stroke();ctx.strokeStyle='rgba(255,250,240,.85)';ctx.lineWidth=.45;ctx.beginPath();ctx.arc(x,y+2.4,1.8,.2,Math.PI-.2);ctx.stroke();}}
       else if(c.kind==='ferry'){for(const x0 of[-e,L-3]){ctx.fillStyle='#a9804f';ctx.fillRect(x0,-2.6,e+3,5.2);ctx.strokeStyle=INK;ctx.lineWidth=.45;ctx.strokeRect(x0,-2.6,e+3,5.2);ctx.fillStyle='#5b3f28';for(const y of[-2.8,2.2])ctx.fillRect(x0+(x0<0?0:e+2),y,1.2,1.2);}}
+      if(!opts.valley&&['stone','plank','ferry'].includes(c.kind)){
+        const stone=c.kind==='stone';
+        for(const sign of [-1,1]){
+          const y=sign*(stone?4.7:3.35);
+          if(c.kind!=='ferry')seg(ctx,[-e,y-.55],[L+e,y-.55],.62,stone?'#f5e9c9':'#fbd99d');
+          for(const x of [-e,L+e]){
+            shadowAt(ctx,x+.85,y+.8,2,1);
+            const r=stone?1.55:1;
+            ctx.fillStyle=stone?'#bfaf91':'#75512d';ctx.fillRect(x-r,y-r,2*r,2*r);
+            ctx.strokeStyle=INK;ctx.lineWidth=.5;ctx.strokeRect(x-r,y-r,2*r,2*r);
+            seg(ctx,[x-r+.2,y-r+.4],[x+r-.2,y-r+.4],.55,'#f9e5b4');
+          }
+          for(let x=2;x<L-1;x+=5){
+            const v=sign*((stone?9:6)+.65*Math.sin(x));
+            seg(ctx,[x,v],[x+2.4,v+.6],.62,'#fff6d7ca');
+          }
+        }
+      }
       ctx.restore();}
     // Lanes to the farms, villages and workings: narrower, their verges lightly inked; footbridges over brooks.
     for(const lane of world.LANES){const pts=CW.spline(lane.path,3);
@@ -434,7 +489,7 @@
       // Where the slope meets the ground: a soft shadow and a few fall-lines running out onto the plain.
       shadowAt(ctx,m.x+m.w*.12,m.y-m.h*.05,m.w*.5,Math.max(1.6,m.h*.08),.1);
       ctx.strokeStyle='rgba(70,52,32,.34)';ctx.lineWidth=.45;ctx.beginPath();for(let i=0;i<Math.max(3,Math.round(m.w/7));i++){const t=R(),x=m.x-m.w*.46+t*m.w*.92,y0=m.y-m.h*(.14+R()*.1),d=(t-.5)*2;ctx.moveTo(x,y0);ctx.quadraticCurveTo(x+d*2,y0+m.h*.08,x+d*4,y0+m.h*.16+2);}ctx.stroke();};
-    const onSite=(x,y,w,h)=>Object.values(world.SITES).some(q=>x+w/2>q.x-q.r*1.5&&x-w/2<q.x+q.r*1.5&&y>q.y-q.r*1.6&&y-h<q.y+q.r*.8)||world.SETTLEMENTS.some(q=>{const r=world.SETTLE_R[q.kind];return x+w/2>q.x-r*1.2&&x-w/2<q.x+r*1.2&&y>q.y-r&&y-h<q.y+r*.7;});
+    const onSite=(x,y,w,h)=>reserved(x,y,w,h)||Object.values(world.SITES).some(q=>x+w/2>q.x-q.r*1.5&&x-w/2<q.x+q.r*1.5&&y>q.y-q.r*1.6&&y-h<q.y+q.r*.8)||world.SETTLEMENTS.some(q=>{const r=world.SETTLE_R[q.kind];return x+w/2>q.x-r*1.2&&x-w/2<q.x+r*1.2&&y>q.y-r&&y-h<q.y+r*.7;});
     const top=nodes[13]||{x:-500,y:-500};
     if(!opts.valley){
     // Nested spurs distinguish the summit from the smaller isolated peaks.
@@ -465,15 +520,16 @@
       if(kind==='desert'&&w>-22)d=.22;
       if(R()>d)continue;const s=(.72+R()*.45)*(opts.valley?1:.82+clump*.62);let type='oak';
       if(kind==='pine'||kind==='hills'&&R()<.7)type='pine';else if(kind==='jungle')type=R()<.18?'palm':'jungle';else if(kind==='desert')type=w>-22?'palm':R()<.6?'cactus':'scrub';else if(kind==='badlands')type='scrub';else if(kind==='ice'||kind==='alpine')type='snowpine';else if(kind==='marsh')type=R()<.6?'willow':'dead';else if(kind==='stone'&&R()<.5)type='scrub';
+      if(reserved(jx,jy+1,13*s,20*s)||(!opts.valley&&nearRoad(jx,jy-7*s,8*s)))continue;
       sprites.push({y:jy,draw:()=>type==='snowpine'||type==='pine'&&SEASON==='winter'?TREE.pine(ctx,jx,jy,s,R,true):TREE[type](ctx,jx,jy,s,R)});}
-    for(let y=6;y<H;y+=15)for(let x=6;x<W;x+=15){const jx=x+(N[0](x*.4,y*.4)-.5)*12,jy=y+(N[2](x*.4,y*.4)-.5)*12;if(!onLand(jx,jy)||clear(jx,jy,58))continue;const kind=world.kindAt(jx,jy),h=world.heightAt(jx,jy);
+    for(let y=6;y<H;y+=15)for(let x=6;x<W;x+=15){const jx=x+(N[0](x*.4,y*.4)-.5)*12,jy=y+(N[2](x*.4,y*.4)-.5)*12;if(!onLand(jx,jy)||clear(jx,jy,58)||reserved(jx,jy,15,8))continue;const kind=world.kindAt(jx,jy),h=world.heightAt(jx,jy);
       if(kind==='desert'&&h<.3&&R()<.55){const m={x:jx,y:jy,w:18+R()*20,h:5+R()*4};sprites.push({y:jy-3,draw:()=>dune(ctx,m)});}
       else if((kind==='stone'&&R()<.34)||(kind==='highland'||kind==='alpine')&&R()<.14){const m={x:jx,y:jy,w:3+R()*5};sprites.push({y:jy,draw:()=>rock(ctx,m,R)});}}
     // Each realm's landmark site is kept clear; the living layer draws the landmark itself.
     // Grass tufts across open country: three quick strokes each, all in one path.
-    batch(ctx,'rgba(84,96,52,.55)',.45,line=>{for(let i=0;i<16000;i++){const x=R()*W,y=R()*H;if(!onLand(x,y)||world.landAt(x,y)<14||world.waterAt(x,y)>-8)continue;const kind=world.kindAt(x,y);if(!['meadow','highland','stone','fields','hills','badlands','desert','marsh'].includes(kind))continue;if((kind==='desert'||kind==='badlands')&&R()<.7)continue;if(clear(x,y,34))continue;const s=.8+R()*.5;line(x-1.6*s,y-2.2*s,x-.4*s,y);line(x,y-3*s,x,y);line(x+1.6*s,y-2.2*s,x+.4*s,y);}});
+    batch(ctx,'rgba(84,96,52,.55)',.45,line=>{for(let i=0;i<16000;i++){const x=R()*W,y=R()*H;if(!onLand(x,y)||world.landAt(x,y)<14||world.waterAt(x,y)>-8)continue;const kind=world.kindAt(x,y);if(!['meadow','highland','stone','fields','hills','badlands','desert','marsh'].includes(kind))continue;if((kind==='desert'||kind==='badlands')&&R()<.7)continue;if(clear(x,y,34)||reserved(x,y,4,4))continue;const s=.8+R()*.5;line(x-1.6*s,y-2.2*s,x-.4*s,y);line(x,y-3*s,x,y);line(x+1.6*s,y-2.2*s,x+.4*s,y);}});
     // Reeds along the banks and through the fen.
-    for(let i=0;i<9000;i++){const x=R()*W,y=R()*H,w=world.waterAt(x,y);if(w<-5||w>1.5||world.landAt(x,y)<10)continue;const kind=world.kindAt(x,y);if(kind!=='marsh'&&R()>.35||kind==='desert'||kind==='ice'||kind==='alpine')continue;if(clear(x,y,40))continue;const m={x,y,s:.8+R()*.4};sprites.push({y,draw:()=>reeds(ctx,m,R)});}
+    for(let i=0;i<9000;i++){const x=R()*W,y=R()*H,w=world.waterAt(x,y);if(w<-5||w>1.5||world.landAt(x,y)<10)continue;const kind=world.kindAt(x,y);if(kind!=='marsh'&&R()>.35||kind==='desert'||kind==='ice'||kind==='alpine')continue;if(clear(x,y,40)||reserved(x,y,5,8))continue;const m={x,y,s:.8+R()*.4};sprites.push({y,draw:()=>reeds(ctx,m,R)});}
     // Herds in the pastures and deer at the wood's edge.
     for(const h of world.HERDS)for(let i=0;i<h.n;i++){const hx=h.x+(R()-.5)*22,hy=h.y+(R()-.5)*10,cow=h.kind==='cattle';sprites.push({y:hy,draw:()=>{shadowAt(ctx,hx+1,hy+.4,cow?2.8:2,.6,.15);ctx.fillStyle=cow?(i%2?'#8b5a32':'#efe6d6'):'#f6f2ea';ctx.beginPath();ctx.ellipse(hx,hy-1.2,cow?2.4:1.7,cow?1.3:1.1,0,0,TAU);ctx.fill();ctx.strokeStyle=INK;ctx.lineWidth=.25;ctx.stroke();
       if(cow&&i%2===0){ctx.fillStyle='#3b2f26';ctx.beginPath();ctx.ellipse(hx-.6,hy-1.4,.7,.5,0,0,TAU);ctx.fill();}ctx.fillStyle='#3b2f26';ctx.beginPath();ctx.arc(hx+(i%2?-1:1)*(cow?2.4:1.7),hy-1.6,cow?.75:.55,0,TAU);ctx.fill();ctx.strokeStyle='#3b2f26';ctx.lineWidth=.35;ctx.beginPath();ctx.moveTo(hx-1,hy-.2);ctx.lineTo(hx-1,hy+.6);ctx.moveTo(hx+1,hy-.2);ctx.lineTo(hx+1,hy+.6);ctx.stroke();}});}
