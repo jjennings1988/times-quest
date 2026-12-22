@@ -7,7 +7,8 @@ const HighPassUI=(()=>{
   const title=t=>`<h2 tabindex="-1">${t}</h2>`;
   const guide=t=>`<div class="hp-guide">${A.fox}<div><small>Pip · Pass keeper</small><p>${t}</p></div>${window.Narrator?.button(t)||''}</div>`;
   const depot=placed=>btn('hp-depot',placed?'Visit my supply depot':'Build my free depot ↗');
-  function card(s,day,placed){
+  /* pending: deliveries waiting from restored realms, as [{family, guide}]. early: Mount Twelve is still ahead. */
+  function card(s,day,placed,{pending=[],early=false,practice=''}={}){
     const p=s.pass,n=H.stars(p),wait=H.waiting(p,day),resume=p.practice!=null||p.step>0&&![H.learn,H.restore,H.rest,H.end].includes(p.step);
     const desc=[
       'I’m Pip! My crews are snowed in. Help me share food and fuel so we can dig out.',
@@ -15,15 +16,16 @@ const HighPassUI=(()=>{
       wait?'Your first patrol is done. Come back another day for the last three. The road is open!':'The road is open! Earn a golden roof for your depot with two patrols on different days.',
       'Your golden depot shines in Willowbrook. Want to take another sled of supplies up the pass?'
     ][n];
+    const special=pending.length&&!resume?`<div class="hp-special"><p><b>${pending[0].guide} sent a delivery!</b> Three loads that use your ×${pending[0].family} facts.</p>${btn('hp-special'+pending[0].family,'Deliver for '+pending[0].guide,n===2&&wait||n===3?'rv-main':'')}</div>`:'';
     const label=resume?'Resume delivery':p.step===0?'Share the bread':n===1?'Rebuild the crossing':n===3||wait?'Practice a delivery':p.step===H.rest?'Finish the last patrol':'Start a patrol';
     const rows=[['Learn equal shares',Math.min(6,p.step)+'/6'],['Restore the pass',Math.max(0,Math.min(8,p.step-6))+'/8 · Depot'],['Return patrols',Math.max(0,p.step-14)+'/6 · Gold roof']];
     return `<div class="rv-sheet hp-card"><div class="hp-line">${title('High Pass')}<b aria-label="${n} of 3 stars">${stars(p)}</b></div>
       ${guide(desc)}<div class="hp-list">${rows.map(([label,count],i)=>`<div class="${n>i?'earned':n===i?'current':''}"><span>${n>i?'★':'☆'} ${label}</span><b>${count}</b></div>`).join('')}</div>
-      ${main('hp-start',label)}${s.solved?'<div class="rv-row">'+(n>=2?depot(placed):'')+btn('next','Continue to '+RiverChart.names[RiverQuest.current(s)]+' ↑')+'</div>':'<p class="hp-note">Two stars open Timber Yard. The third is optional.</p>'}</div>`;
+      ${practice}${special}${practice.includes('rv-main')?btn('hp-start',label):main('hp-start',label)}${s.solved?'<div class="rv-row">'+(n>=2?depot(placed):'')+(RiverQuest.current(s)?btn('next','Continue to '+RiverChart.names[RiverQuest.current(s)]+' ↑'):'')+'</div>':'<p class="hp-note">'+(early?'Two stars earn a supply depot for Willowbrook.':'Two stars, then some practice sleds, open Timber Yard.')+'</p>'}</div>`;
   }
   const receipts=[
-    'You divided! The 3 tells us how many crews. The 6 tells us how many loaves each crew ate.',
-    'Two loads of 4 make 8. Multiplying checks our shares! Watch for bumps on the next bend.',
+    t=>`You divided! The ${t.groups} tells us how many crews. The ${t.each} tells us how many loaves each crew ate.`,
+    t=>`Two loads of ${t.each} make ${t.total}. Multiplying checks our shares! Watch for bumps on the next bend.`,
     'The sleds are balanced. Can you prove you used every log?',
     'You checked division with multiplication! Try two deliveries on your own.',
     'Every digger has lunch. Just one more stop before the lookout.',
@@ -35,7 +37,7 @@ const HighPassUI=(()=>{
     'The bridge reaches the far bank. Add rails so the sleds can cross.',
     'The rails are up! Two deliveries left before the first crossing.',
     'The last shelter is stocked. Light the summit towers!',
-    'The first sled made it across! Timber Yard is open. Your supply depot brings wood and stone to Willowbrook.',
+    'The first sled made it across! Your supply depot brings wood and stone to Willowbrook.',
     'Breakfast delivered. The wood train is coming!',
     'The sleds are full. Signal the team across the valley.',
     'Patrol complete! Come back another day for three more deliveries and a golden depot roof.',
@@ -52,7 +54,7 @@ const HighPassUI=(()=>{
     if(t.i===0&&left&&piles.every(x=>x===piles[0]))tip=piles[0]?
       'Each round gives 1 more to every crew. Keep going until the basket is empty.':
       'Give each crew one loaf at a time. Equal means everyone gets the same amount.';
-    const loads=`<div class="hp-crates" style="--groups:${groups}">${piles.map((num,j)=>{
+    const loads=`<div class="hp-crates" style="--groups:${groups>6?Math.ceil(groups/2):groups}">${piles.map((num,j)=>{
       const content=A.load(item,num)+'<span>'+unit+' '+(j+1)+'</span><b>'+num+'</b>';
       return equal?'<div>'+content+'</div>':btn('hp-pile'+j,content,'',`aria-pressed="${p.source===j}" aria-label="${unit} ${j+1}, ${num} ${item}. ${left?'Add one':p.source==null?'Move from here':'Move here'}"`);
     }).join('')}</div>`;
@@ -68,9 +70,9 @@ const HighPassUI=(()=>{
     const proof=kind==='proof';
     return loads+(proof?'':'<div class="hp-equation">'+eqn+'?</div>')+`<div class="rv-answers ${proof?'hp-proof':''}">${options.slice(offset).concat(options.slice(0,offset)).map(a=>btn('hp-answer'+a,proof?groups+' × '+a+' = '+groups*a:a)).join('')}</div>`;
   }
-  function lesson(p,result,placed){
+  function lesson(p,result,placed,guideName='',early=false){
     const t=result?.task||H.task(p),practice=result?.practice??(p.practice!=null);
-    const stage=practice?'Practice':t.i<H.learn?'Equal shares':t.i<9?'Snow trail':t.i<12?'Footbridge':t.i<H.restore?'Summit lights':t.i<H.rest?'First patrol':'Last patrol';
+    const stage=t.special!=null?guideName+'’s delivery · ×'+t.special:practice?'Practice':t.i<H.learn?'Equal shares':t.i<9?'Snow trail':t.i<12?'Footbridge':t.i<H.restore?'Summit lights':t.i<H.rest?'First patrol':'Last patrol';
     const start=practice||t.i>=H.restore?t.i>=H.rest?H.rest:H.restore:t.i>=H.learn?H.learn:0;
     const count=start===0?6:start===6?8:3;
     const n=t.i-start;
@@ -79,11 +81,11 @@ const HighPassUI=(()=>{
     let body,spoken;
     if(result){
       const id=result.id;
-      spoken=practice?(id==='trip'?'Three practice deliveries complete. Thanks for helping the crews!':'Supplies delivered. Ready for the next load?'):receipts[t.i];
+      spoken=t.special!=null?(id==='trip'?`${guideName}’s delivery is complete! Your ×${t.special} facts can divide, too.`:`${groups} × ${each} = ${total}, so ${total} ÷ ${groups} = ${each}. Ready for the next load?`):practice?(id==='trip'?'Three practice deliveries complete. Thanks for helping the crews!':'Supplies delivered. Ready for the next load?'):typeof receipts[t.i]==='function'?receipts[t.i](t):early&&t.i===13?'The first sled made it across! Your supply depot brings wood and stone to Willowbrook.':receipts[t.i];
       body=title(milestone[id]||'Delivery complete!')+
         `<div class="hp-receipt"><b>${total} ÷ ${groups} = ${each}</b><span>${groups} × ${each} = ${total}</span><p>${each} ${item} per ${unit}</p></div>`+guide(spoken)+
         (id==='win'?main('hp-continue','Next delivery →'):id==='learn'?main('hp-continue','Start the repairs →'):
-          (['restore','master','rest'].includes(id)?depot(placed):'')+(id==='restore'?main('pin1','Follow the trail to Timber Yard ↑'):main('pin0','See High Pass')));
+          (['restore','master','rest'].includes(id)?depot(placed):'')+(id==='restore'&&!state.river.loads[0].open?main('pl-start','Pack a practice sled →'):main('pin0','See High Pass')));
     }else{
       let message=t.prompt;
       if(p.help){

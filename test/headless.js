@@ -970,7 +970,9 @@ async function boot(saveObj, seededStorage={}) {
   ev('state').placed = [];
   $('save-json').value = dumped;
   win.importSave();
-  ok('import restores gems', JSON.stringify(ev('state')) === snapshot, 'state differs after round trip');
+  // A restore is stamped as a grown-up's choice, so family sharing keeps it. Everything else must match.
+  const plain = json => { const s = JSON.parse(json); delete s.replacedAt; delete s.savedAt; return JSON.stringify(s); };
+  ok('import restores gems', plain(JSON.stringify(ev('state'))) === plain(snapshot), 'state differs after round trip');
   $('save-json').value = 'not json at all';
   win.importSave();
   ok('garbage import is rejected safely', ev('state').gems !== 1);

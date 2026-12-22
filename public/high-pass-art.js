@@ -75,7 +75,7 @@ const HighPassArt=(()=>{
   };
   function load(item,n){
     return svg(82,82,`<rect x="3" y="3" width="76" height="76" rx="12" fill="#f1deaf" stroke="#c59250" stroke-width="3"/>
-      ${repeat(10,i=>`<g transform="translate(${[16,41,66][i%3]} ${[68,49,30,12][Math.floor(i/3)]})">${i<n?token[item]:'<circle r="2.5" fill="#c4a474"/>'}</g>`)}
+      ${repeat(n>10?12:10,i=>`<g transform="translate(${[16,41,66][i%3]} ${[68,49,30,12][Math.floor(i/3)]})">${i<n?token[item]:'<circle r="2.5" fill="#c4a474"/>'}</g>`)}
       <path fill="#996039" d="M1 8h10v7H1ZM71 8h10v7H71ZM1 69h10v7H1ZM71 69h10v7H71Z"/>`,'hp-load');
   }
   function stock(item,count,total){

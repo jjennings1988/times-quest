@@ -174,13 +174,14 @@ export function createWorldDetails(api) {
     bank.userData.location='mill';picks.add(bank);
     return {rotor,trim,foam};
   }
-  function millRace(style,time,calm,riverBank){
+  function millRace(style,time,calm,riverBank,gold=false){
     if(!style)return;
     if(!extension)extension=makeRace(riverBank);
     const {rotor,trim,foam}=extension;
-    if(style!==extension.style){
-      for(const m of trim)m.material=mat(style==='cedar'?'#e46538':'#2d9cc4');
-      extension.style=style;
+    if(style!==extension.style||gold!==extension.gold){
+      // Splitwheel's third star gilds every other piece, so the chosen colour still shows.
+      trim.forEach((m,i)=>{m.material=mat(gold&&i%2===0?'#ffcf55':style==='cedar'?'#e46538':'#2d9cc4');});
+      extension.style=style;extension.gold=gold;
     }
     rotor.rotation.z=calm?0:-time*.00052;
     foam.forEach((bubble,k)=>{bubble.position.z=12+(k*.77+(calm?0:time*.0015))%5.1;});

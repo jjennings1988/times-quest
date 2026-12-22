@@ -89,12 +89,6 @@ function scene(site,done){
     ${repeat(48,i=>`<circle cx="${i%2?i*4:600-i*4}" cy="${203-i*13%21}" r="${1+i%3}" fill="${i%3?'#809943':'#ffbe5c'}"/>`)}
     </svg>`;
 }
-function tokens(p,n){
-  if(p.site===2)return `<svg viewBox="-46 -46 92 92" aria-hidden="true">${rotor(n,Math.max(n,p.each),n===p.each)}</svg>`;
-  return `<svg viewBox="0 0 100 84" aria-hidden="true"><path fill="#91623d" stroke="#613719" stroke-width="2" d="M4 60H96L87 81H13Z"/>
-    ${repeat(n,i=>`<g transform="translate(${(p.site?15:25)+(i%(p.site?3:2))*(p.site?27:44)} ${60-Math.floor(i/(p.site?3:2))*16})">
-    ${p.site?'<path d="M0 7l17 -19" stroke="#784325" stroke-width="18"/><circle r="10" cy="7" fill="#ffc77d" stroke="#6a3517" stroke-width="2"/><circle r="5" cy="7" fill="none" stroke="#a6692a"/>':'<rect x="-20" y="-8" width="40" height="17" rx="8" fill="#f8ae3d" stroke="#733a17" stroke-width="2"/><path d="M-9 -6l5 7m4 -7l5 7m3 -7l5 7" stroke="#fff1af" stroke-width="3"/>'}</g>`)}
-    </svg>`;
-}
-window.RiverArt={scene,tokens};
+// Supplies on the work tables live in high-pass-art.js and worksite-art.js.
+window.RiverArt={scene};
 })();

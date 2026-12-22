@@ -40,7 +40,7 @@
     if(j.current?.family===0){j.current.opened=Array.isArray(j.current.opened)?[...new Set(j.current.opened.filter(i=>[0,1,2].includes(i)))]:[];if(!['inspect','remove','compare'].includes(j.current.zeroStep))j.current.zeroStep='inspect';for(const k of ['zeroGuess','zeroGuess2'])if(!(Number.isInteger(j.current[k])&&j.current[k]>=0&&j.current[k]<=144))delete j.current[k];}
     if(j.current?.stage==='build'&&j.current.family>0)j.current.stage='see';
     j.keepsakesDelivered=Array.isArray(j.keepsakesDelivered)?[...new Set(j.keepsakesDelivered.filter(f=>Number.isInteger(f)&&f>=0&&f<=12))]:[];
-    if(!j.dayOffers||typeof j.dayOffers!=='object'||!/^\d{4}-\d{2}-\d{2}$/.test(j.dayOffers.day))j.dayOffers=null;else j.dayOffers={day:j.dayOffers.day,review:j.dayOffers.review===true,trail:j.dayOffers.trail===true};
+    if(!j.dayOffers||typeof j.dayOffers!=='object'||!/^\d{4}-\d{2}-\d{2}$/.test(j.dayOffers.day))j.dayOffers=null;else j.dayOffers={day:j.dayOffers.day,review:j.dayOffers.review===true,trail:j.dayOffers.trail===true,summit:j.dayOffers.summit===true,pass:j.dayOffers.pass===true};
     j.lastItems=Object.fromEntries(Object.entries(j.lastItems&&typeof j.lastItems==='object'&&!Array.isArray(j.lastItems)?j.lastItems:{}).filter(([f,v])=>/^([0-9]|1[0-2])$/.test(f)&&Array.isArray(v)).map(([f,v])=>[f,v.filter(b=>Number.isInteger(b)&&b>=0&&b<=12).slice(0,6)]));
     if(j.current)j.current.groups=Math.max(0,Math.min(12,Math.floor(Number(j.current.groups)||0)));
     if(j.current?.chapter){const c=j.current.chapter;j.current.chapter={v:1,step:Math.max(0,Math.min(3,Number.isInteger(c.step)?c.step:0)),groups:Math.max(0,Math.min(12,Number.isInteger(c.groups)?c.groups:0))};}

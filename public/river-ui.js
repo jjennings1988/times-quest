@@ -13,25 +13,40 @@ const RiverJourney=(()=>{
     'Nine arches carry water high above the valley. Can you spot the little farms below?',
     'The river reaches the Glass Sea. What do you think lies beyond those islands?'
   ];
-  const rewards=['The crews dug a trail to the timber yard. Look for their tent on the map.','The logs reached Splitwheel! The millwrights have timber for the wheels.','Water flows down both channels again. Millie sent a second wheel design home!'];
-  let host,paper,panel,view,selection,daylight,zoom,abort,mode,feedback,lastPaint;
-  let receipt;
+  let host,paper,panel,view,selection,daylight,zoom,abort,mode,lastPaint;
+  let receipt,packed,cheer='';
   const progress=()=>state.river;
   const calm=()=>state.settings.calm||prefersReducedMotion();
   const btn=(id,text,cls='')=>`<button class="${cls}" data-rv="${id}">${text}</button>`;
   const main=(id,label)=>btn(id,label,'rv-main');
   const speaker=t=>window.Narrator?.button(t)||'';
+  const known=()=>REALM_ORDER.filter(f=>state.realms[f].conquered);
+  const early=()=>!allConquered();
+  // Timber Yard and Splitwheel share by threes and fours, so those two realms clear their trail.
+  const valleyOpen=()=>[3,4].every(f=>state.realms[f].conquered);
+  const petName=f=>REALMS[f].petName.split(' ')[0];
+  const pending=()=>HighPass.waitingFor(progress().pass,known()).map(family=>({family,guide:petName(family)}));
   function open(){
-    if(!allConquered()){toast('Restore every realm to cross the pass.');return;}
+    if(!HighPass.isOpen(known())){toast('Restore Ten City, Double River and High-Five Harbor to find the tunnel.');return;}
+    dayOffers().pass=true;
     showScreen('screen-river');
   }
+  /* The work table on screen: whose rules, whose button prefix. */
+  function table(){
+    const s=progress();
+    if(selection===0)return {p:s.pass,task:()=>HighPass.task(s.pass),prefix:'hp-',evidence:HighPass.evidence};
+    const id=Q.works[selection];return {id,p:s[id],task:()=>Worksite.task(id,s[id]),prefix:'ws-',evidence:Worksite.evidence};
+  }
+  function visit(i){open();if(host)choose(i);}
   function visitMill(){
     visitCamp();
     campV2Session?.openMill();
   }
-  function visitPass(){
-    open();
-    if(host)choose(0);
+  const visitPass=()=>visit(0);
+  /* Straight to a restored realm's delivery; a load already on the table is finished first. */
+  function deliver(family){
+    visitPass();
+    if(host)pass('special'+family);
   }
   function dispose(){
     if(!host)return;
@@ -39,16 +54,16 @@ const RiverJourney=(()=>{
   }
   function mount(){
     dispose();
-    if(!allConquered()){showScreen('screen-map');return;}
+    if(!HighPass.isOpen(known())){showScreen('screen-map');return;}
     MapChart.release();
     state.river=Q.normalize(state.river);
     const s=progress();
     abort=new AbortController();
     const {signal}=abort;
     host=$('screen-river');daylight=!state.campV2?.night;zoom=false;lastPaint='';
-    selection=s.pass.active?0:s.work?Q.task(s).site:Q.current(s);
+    selection=Q.active(s)??Q.current(s);
     receipt=null;
-    host.innerHTML=`<header class="rv-bar"><button data-rv="leave" class="rv-back" aria-label="Return to Mount Twelve">‹ <span>Mount Twelve</span></button>
+    host.innerHTML=`<header class="rv-bar"><button data-rv="leave" class="rv-back" aria-label="Return to the ${early()?'realm map':'Mount Twelve map'}">‹ <span>${early()?'Realms':'Mount Twelve'}</span></button>
       <h1 tabindex="-1"><small>THE NORTHERN ATLAS &nbsp; · &nbsp; II</small>The Divided Kingdom</h1>
       ${btn('home','Camp ↗')}</header>
       ${saveWarningMarkup()}
@@ -71,19 +86,23 @@ const RiverJourney=(()=>{
     Object.assign(paper.querySelector('canvas'),{width:C.size(scale).w,height:C.size(scale).h});
     host.addEventListener('click',handle,{signal});
     host.addEventListener('keydown',e=>{
-      if(e.key==='Escape')run(['pass','task','win'].includes(mode)?'map':'leave');
-      else if(mode==='pass'&&!receipt&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.repeat){
-        const p=progress().pass;
-        if(!p.help&&HighPass.task(p)?.kind==='solve'){
+      if(e.key==='Escape')run(['pass','work','load'].includes(mode)?'map':'leave');
+      else if(mode==='load'&&!packed&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.repeat){
+        const id=/^[0-9]$/.test(e.key)?'key'+e.key:e.key==='Backspace'?'erase':null;
+        if(id){e.preventDefault();run('pl-'+id);}
+      }
+      else if(['pass','work'].includes(mode)&&!receipt&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.repeat){
+        const {p,task,prefix}=table();
+        if(!p.help&&task()?.kind==='solve'){
           const id=/^[0-9]$/.test(e.key)?'key'+e.key:e.key==='Backspace'?'erase':null;
-          if(id){e.preventDefault();run('hp-'+id);}
+          if(id){e.preventDefault();run(prefix+id);}
         }
       }
     },{signal});
     window.addEventListener('resize',()=>locate(false),{signal});
     window.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener?.('change',()=>{lastPaint='';refresh();},{signal});
     refreshSaveStatus();
-    show(!s.seen?'intro':s.work?'resume':'map');
+    show(!s.seen?'intro':'map');
     locate(false);host.querySelector('h1').focus({preventScroll:true});
     paintPaper(scale,signal);
   }
@@ -127,10 +146,11 @@ const RiverJourney=(()=>{
       b.classList.toggle('done',i<level);
       b.classList.toggle('rv-marked',i===3&&s.bank==='pear'||i===4&&s.bank==='slate');
       b.querySelector('i').textContent=i<level?'✓':i===3?'W':i===4?'E':i>=5?'✧':i+1;
-      b.setAttribute('aria-label',names[i]+(i<level?', restored':i===level&&i<3?', ready':', preview')+(b.classList.contains('rv-marked')?', your flag':''));
-      if(i===0){
-        b.querySelector('span').textContent=names[i]+' '+HighPassUI.stars(s.pass);
-        b.setAttribute('aria-label',b.getAttribute('aria-label')+', '+HighPass.stars(s.pass)+' of 3 stars');
+      b.setAttribute('aria-label',names[i]+(i<level?', restored':i===Q.current(s)&&i<3?', ready':', preview')+(b.classList.contains('rv-marked')?', your flag':''));
+      if(i<3){
+        const n=Q.starsAt(s,i);
+        b.querySelector('span').textContent=names[i]+' '+'★'.repeat(n)+'☆'.repeat(3-n);
+        b.setAttribute('aria-label',b.getAttribute('aria-label')+', '+n+' of 3 stars');
       }
     });
   }
@@ -139,10 +159,10 @@ const RiverJourney=(()=>{
     if(button&&host.contains(button))run(button.dataset.rv);
   }
   function show(next,focus=true){
-    mode=next;feedback='';Narrator.reset();
-    host.classList.toggle('rv-solving',next==='task');
-    host.classList.toggle('rv-expedition',next==='pass');
-    if(next!=='pass')receipt=null;
+    mode=next;Narrator.reset();
+    host.classList.toggle('rv-expedition',['pass','work','load'].includes(next));
+    if(next!=='pass'&&next!=='work')receipt=null;
+    if(next!=='load'){packed=null;cheer='';}
     refresh();render();
     panel.scrollTop=0;
     if(focus)panel.querySelector('h2')?.focus({preventScroll:true});
@@ -150,57 +170,102 @@ const RiverJourney=(()=>{
   function choose(i){
     selection=i;show('map');locate();
   }
+  /* Division has its own memory, so what is learned here comes back in later warm-ups. */
+  function remember(event){if(event)DivisionMemory.record(state.division,{...event,day:dateKey()});}
   function pass(id){
-    const s=progress(),p=s.pass,day=dateKey();
-    if(id==='depot'&&HighPass.stars(p)>=2){
+    const s=progress(),{p,task:read,evidence}=table(),site=selection,day=dateKey(),screen=site===0?'pass':'work';
+    if(id==='depot'&&HighPass.stars(s.pass)>=2){
       visitCamp();campV2Session?.openDepot();return;
     }
     if(id==='start'||id==='continue'){
-      receipt=null;s.seen=true;Q.begin(s,0,day);saveState();show('pass');return;
+      if(site>0&&!valleyOpen())return;
+      if(Q.begin(s,site,day,known())===false)return;
+      receipt=null;s.seen=true;saveState();show(screen);return;
     }
-    if(mode!=='pass'||receipt)return;
-    const task=HighPass.task(p),practice=p.practice!=null;
-    const result=Q.passAction(s,id,day);
+    if(id.startsWith('special')&&site===0){
+      if(!known().includes(+id.slice(7)))return;
+      receipt=null;s.seen=true;
+      if(!HighPass.deliver(p,+id.slice(7)))Q.begin(s,0,day,known());
+      saveState();show('pass');return;
+    }
+    if(mode!==screen||receipt)return;
+    const task=read(),practice=p.practice!=null;
+    const result=Q.act(s,site,id,day);
     if(!result)return;
+    remember(evidence(task,id,result));
     if(['win','learn','restore','rest','master','trip'].includes(result)){
       receipt={task,practice,id:result};
       markExpedition('learn');
       state.journey.days=[...new Set([...state.journey.days,day])].sort().slice(-35);
       if(result==='restore'&&state.campV2)state.campV2=CampV2.awardLearning(state.campV2,0);
       if(['rest','master','trip'].includes(result)&&state.campV2?.depotStars)state.campV2.delivery=true;
-      if(result==='trip'&&state.campV2?.millStyle&&!state.campV2.mills&&CampV2.validSave(state.campV2))
+      if(result==='trip'&&task.special!=null)state.gems+=5;
+      if(['rest','master','trip'].includes(result)&&state.campV2?.millStyle&&!state.campV2.mills&&CampV2.validSave(state.campV2))
         state.campV2={...state.campV2,mills:1,revision:state.campV2.revision+1};
       saveState();
       if(result==='win')sfx.ok();else sfx.win();
-      show('pass');return;
+      show(screen);return;
     }
     saveState();
-    if(result==='help'||result==='retry'){show('pass');return;}
+    if(result==='help'||result==='retry'){show(screen);return;}
     click();
-    const t=HighPass.task(p);
-    if(!task.equal&&t.equal){show('pass');return;}
+    const t=read();
+    if(!task.equal&&t.equal){show(screen);return;}
     const scroll=panel.scrollTop;
     if(result==='type'){
       panel.querySelector('output').textContent=p.entry||'?';
-      panel.querySelector('[data-rv=hp-check]').disabled=!p.entry;
+      panel.querySelector('[data-rv='+(site===0?'hp':'ws')+'-check]').disabled=!p.entry;
       return;
     }
-    const table=panel.querySelector('.hp-table');
-    const loads=panel.querySelectorAll('.hp-crates button b');
-    const before=Array.from(loads,b=>Number(b.textContent));
-    while(table.lastElementChild&&!table.lastElementChild.matches('.hp-guide'))table.lastElementChild.remove();
-    table.insertAdjacentHTML('beforeend',HighPassUI.table(p,t));
-    if(!calm())table.querySelectorAll('.hp-load').forEach((tray,i)=>{
-      if(t.piles[i]>before[i])tray.querySelectorAll('g')[t.piles[i]-1]?.classList.add('hp-drop');
-    });
+    const sheet=panel.querySelector('.hp-table');
+    const before=task.piles||[];
+    while(sheet.lastElementChild&&!sheet.lastElementChild.matches('.hp-guide'))sheet.lastElementChild.remove();
+    sheet.insertAdjacentHTML('beforeend',site===0?HighPassUI.table(p,t):WorksiteUI.table(p,t));
+    if(!calm()){
+      const trays=sheet.querySelectorAll('.hp-load');
+      if(t.kind==='pack')trays[trays.length-1]?.classList.add('hp-drop');
+      else trays.forEach((tray,i)=>{if(t.piles[i]>before[i])tray.querySelectorAll('g')[t.piles[i]-1]?.classList.add('hp-drop');});
+    }
     panel.scrollTop=scroll;
-    const target=panel.querySelector('[data-rv="hp-'+id+'"]')||panel.querySelector('.hp-crates button');
+    const prefix=site===0?'hp-':'ws-',target=panel.querySelector('[data-rv="'+prefix+id+'"]')||panel.querySelector('.hp-crates button, .hp-table .rv-main');
     target?.focus({preventScroll:true});
+  }
+  /* A practice load: quick questions, one after another, with a pause only when something needs a look. */
+  function load(id){
+    const s=progress(),L=s.loads[selection],site=selection,day=dateKey();
+    if(id==='start'){
+      const due=DivisionMemory.due(state.division,day).map(e=>e.key);
+      if(!Q.beginLoad(s,site,known(),{due}))return;
+      packed=null;cheer='';s.seen=true;saveState();show('load');return;
+    }
+    if(mode!=='load'||packed)return;
+    const task=PracticeLoads.task(L,site),run=L.run,asked=run?.queue.filter(x=>x.kind==='story'||x.kind==='bare').length;
+    const result=PracticeLoads.act(L,site,id,day);
+    if(!result)return;
+    // act() returns 'right' or a finished load for a correct answer; 'help' otherwise.
+    remember(PracticeLoads.evidence(task,id,result));
+    if(result==='type'){
+      saveState();click();
+      panel.querySelector('output').textContent=L.run.entry||'?';
+      panel.querySelector('[data-rv=pl-check]').disabled=!L.run.entry;return;
+    }
+    cheer=id==='check'&&result!=='help'?`${task.total} ÷ ${task.divisor} = ${task.answer}`:'';
+    if(result==='round'||result==='opened'){
+      packed={id:result,right:run.right,asked};
+      markExpedition('learn');
+      state.journey.days=[...new Set([...state.journey.days,day])].sort().slice(-35);
+      // Two loads a day pay gems, so practice is worth doing and not worth farming.
+      if(L.today.n<=2)state.gems+=4;
+      if(result==='opened')confetti(50);
+      sfx.win();
+    }else if(result==='right')sfx.ok();
+    saveState();show('load');
   }
   function run(id){
     const s=progress();
     if(id==='leave'){showScreen('screen-map');return;}
     if(id==='mill'){visitMill();return;}
+    if(id==='hp-home'){visitCamp();campV2Session?.openDepot();return;}
     if(id==='home'){visitCamp();return;}
     if(id==='retry'){mount();return;}
     if(id==='sky'){daylight=!daylight;refresh();return;}
@@ -210,7 +275,8 @@ const RiverJourney=(()=>{
     }
     if(id==='look'){locate();return;}
     if(id.startsWith('pin')){choose(+id.slice(3));return;}
-    if(selection===0&&id.startsWith('hp-')){pass(id.slice(3));return;}
+    if(id.startsWith('pl-')&&selection<3){load(id.slice(3));return;}
+    if(id.startsWith(selection===0?'hp-':'ws-')&&selection<3){pass(id.slice(3));return;}
     if(id==='start'||id==='map'||id==='next'){
       if(id==='start'&&!calm()){
         paper.classList.add('rv-unfold');
@@ -223,121 +289,60 @@ const RiverJourney=(()=>{
       if(s.solved!==4)return;
       s.bank=id;saveState();sfx.ok();choose(id==='pear'?3:4);return;
     }
-    if(id==='begin'){
-      s.seen=true;Q.begin(s,selection);saveState();show('task');locate(false);return;
-    }
-    if(mode!=='task'||!s.work)return;
-    const p=Q.task(s);
-    if(id.startsWith('answer')){
-      const result=Q.check(s,+id.slice(6));
-      if(result){
-        markExpedition('learn');
-        state.journey.days=[...new Set([...state.journey.days,dateKey()])].sort().slice(-35);
-        if(result.step!==2&&state.campV2){
-          if(result.firstWin)state.campV2=CampV2.awardLearning(state.campV2,0);
-          // Return shipments reopen one mill order. Replays never stack supplies.
-          else if(state.campV2.millStyle&&!state.campV2.mills&&CampV2.validSave(state.campV2))
-            state.campV2={...state.campV2,mills:1,revision:state.campV2.revision+1};
-        }
-        saveState();sfx.win();
-        show(p.step===2?'turn':'win');locate();
-        return;
-      }
-      feedback=p.share?`Count just one ${p.unit}. There are ${p.groups} ${p.unit}s, with ${p.each} ${p.item} each.`:`Each ${p.unit} holds ${p.each}. Count the full ${p.unit}s. There are ${p.groups}.`;
-      sayAuto(feedback);
-    }else{
-      const before=s.work.piles.join();
-      Q.move(s,id.startsWith('pile')?+id.slice(4):id);
-      if(s.work.piles.join()===before)return;
-      feedback='';click();
-    }
-    saveState();
-    const scroll=panel.scrollTop;
-    render();
-    panel.scrollTop=scroll;
-    const target=panel.querySelector('[data-rv="'+id+'"]:not(:disabled)')||panel.querySelector('.rv-answers button, [data-rv=balance], [data-rv=clear]');
-    target?.focus({preventScroll:true});
-    target?.scrollIntoView?.({block:'nearest'});
   }
   function render(){
     const s=progress(),i=selection,level=Q.level(s);
+    if(mode==='load'){
+      const lesson=PracticeLoadsUI.lesson(s.loads[i],i,dateKey(),{done:packed,cheer,onward:i<2&&valleyOpen()});
+      panel.innerHTML=lesson.html;sayAuto(lesson.spoken);return;
+    }
+    const practice=i<3&&Q.starsAt(s,i)>=2&&i<=Q.current(s)?PracticeLoadsUI.block(s.loads[i],i,dateKey(),valleyOpen()):'';
     if(i===0&&mode!=='intro'){
       const placed=state.campV2?.objects?.some(o=>o.type==='depot');
       if(mode==='pass'){
-        const lesson=HighPassUI.lesson(s.pass,receipt,placed);
+        const lesson=HighPassUI.lesson(s.pass,receipt,placed,petName(receipt?.task?.special??s.pass.special??2),early()&&!valleyOpen());
         panel.innerHTML=lesson.html;sayAuto(lesson.spoken);
-      }else panel.innerHTML=HighPassUI.card(s,dateKey(),placed);
+      }else panel.innerHTML=HighPassUI.card(s,dateKey(),placed,{pending:pending(),early:early()&&!valleyOpen(),practice});
       return;
+    }
+    // Timber Yard and Splitwheel share one template; only what they earn differs.
+    if((i===1||i===2)&&mode!=='intro'&&valleyOpen()&&i<=Q.current(s)){
+      const id=Q.works[i],p=s[id],n=Q.starsAt(s,i);
+      const home=i===2&&n>=2?main('mill',state.campV2?.millStyle?'Visit my watermill':'Build the second wheel →'):i===1&&n>=2?btn('hp-home','Visit my supply depot'):'';
+      if(mode==='work'){
+        const next=i===1&&receipt?.id==='restore'&&!s.loads[1].open?main('pl-start','Pack a practice raft →'):'';
+        const lesson=WorksiteUI.lesson(id,p,receipt,home+next);
+        panel.innerHTML=lesson.html;sayAuto(lesson.spoken);return;
+      }
+      const flags=i===2&&level===3?`<p class="hp-note">Which bank would you visit first? Both are previews.</p><div class="rv-row">${btn('pear',(s.bank==='pear'?'✓ ':'')+'West · Pears')}${btn('slate',(s.bank==='slate'?'✓ ':'')+'East · Slate')}</div>`:'';
+      const onward=i<Q.current(s)?btn('next','Continue to '+names[Q.current(s)]+' ↑'):'';
+      const note=n<2?`<p class="hp-note">${i===1?'Two stars bring twice the wood to your depot. Then practice rafts open the mill.':'Two stars earn a second wheel for Willowbrook.'}</p>`:'';
+      const card=WorksiteUI.card(id,p,dateKey(),home+flags+onward+note,practice);
+      panel.innerHTML=card.html;return;
     }
     const heading=(tag,title)=>`<small>${tag}</small><h2 tabindex="-1">${title}</h2>`;
     const words=t=>`<div class="rv-voice"><p>${t}</p>${speaker(t)}</div>`;
     const meter=`<div class="rv-meter">${[0,1,2].map(j=>`<i class="${j<level?'filled':''}"></i>`).join('')}<b>${level} of 3 restored</b></div>`;
-    const tag=i>=3?'Beyond the fork · Preview':i<level?'Restored · Return trip':'Chapter one &nbsp; / &nbsp; Stop '+(i+1);
-    const back=btn('map','Back to the river');
+    const tag=i>=3?'Beyond the fork · Preview':'Chapter one &nbsp; / &nbsp; Stop '+(i+1);
     const next=main('next',i>Q.current(s)?'Back to '+names[Q.current(s)]:'Find '+names[Q.current(s)]+' ↑');
     let body='',scene=i,spoken='';
     if(mode==='intro'){
       scene=-1;
-      spoken='A light answered from the other side of Mount Twelve! Millie needs your help to bring water back to the valley.';
-      body=heading('A letter from Millie','Beyond the mountains')+words(spoken)+main('start','Unfold the new map ↑');
-    }else if(mode==='task'){
-      const w=s.work,p=Q.task(s),remaining=p.total-Q.sum(w.piles);
-      const equal=w.piles.every(x=>x===p.each);
-      const balance=p.share&&Math.max(...w.piles)-Math.min(...w.piles)>1;
-      const unit=p.share?p.item+' per '+p.unit:p.unit+'s';
-      const tip=feedback||(equal?p.ask:balance?'One has more. Move one to a smaller group.':
-        p.share&&remaining<p.groups?'Tap the smallest '+p.unit+' to finish sharing.':
-        p.share?'Tap a '+p.unit+' or give one to each.':'Make one '+p.unit+' at a time.');
-      spoken=equal?p.ask:p.prompt;
-      const piles=w.piles.map((n,j)=>{
-        if(!p.share&&!n)return '';
-        const inside=A.tokens(p,n)+`<b>${p.share?(p.site===0?'Crew ':'Wheel ')+(j+1)+' · '+n:n+' '+p.item}</b>`;
-        return p.share?`<button class="rv-pile" data-rv="pile${j}" aria-label="${p.unit} ${j+1}, ${n} ${p.item}. Add one" ${remaining&&n<8?'':'disabled'}>${inside}</button>`:`<div class="rv-pile">${inside}</div>`;
-      }).join('');
-      body=heading(p.share?'Equal shares':'Equal groups',names[i])+words(p.prompt)+
-        `<div class="rv-model"><div class="rv-stock" role="status">${remaining?remaining+' '+p.item+' left':'All '+p.total+' used'}</div>
-        <div class="rv-piles">${piles||'<em>Ready for the first '+p.unit+'</em>'}</div></div>
-        <div class="rv-tip" role="status">${tip}</div>`;
-      if(equal){
-        body+=`<h3>${p.total} ÷ ${p.divisor} = ?</h3><div class="rv-answers">${p.choices.map(a=>btn('answer'+a,a)).join('')}</div><div class="rv-unit">${unit}</div>`;
-      }else if(!p.share)body+=main('pack',p.step===1?'Tie '+p.each+' logs':'Fit '+p.each+' paddles');
-      else if(balance)body+=main('balance','Move one across');
-      else if(remaining>=p.groups)body+=main('deal','Give 1 to each '+p.unit);
-      body+='<div class="rv-row">'+btn('clear','Start over')+btn('map','Save & map')+'</div>';
-    }else if(mode==='turn'){
-      const p=Q.task(s);
-      spoken=`Each of the ${p.groups} wheels gets ${p.each} paddles. Now use the same ${p.total} paddles. How many wheels can we make with ${p.each} on each?`;
-      body=heading('Two ways to divide · 1 of 2',p.total+' ÷ '+p.groups+' = '+p.each)+words(spoken)+main('begin','Turn it around →')+back;
-    }else if(mode==='win'){
-      const repeat=s.rounds[i]>1;
-      const p=Q.problem([0,1,3][i],s.rounds[i]-1);
-      spoken=p.share?p.each+' loaves for each crew.':p.groups+' '+p.unit+'s of '+p.each+' '+p.item+'.';
-      body=heading(repeat?'Return trip complete':names[i]+' restored',p.total+' ÷ '+p.divisor+' = '+p.answer)+
-        `<h3>${p.groups} × ${p.each} = ${p.total}</h3>`+
-        words(spoken+' '+(repeat?(state.campV2?.millStyle?'Millie has a log order ready at home.':'There’s a fresh shipment for your next visit.'):rewards[i]))+
-        (i===2||state.campV2?.millStyle?main('mill',state.campV2?.millStyle?'Visit my watermill':'Build the second wheel →'):level<3?next:'')+back;
+      spoken=early()?'A fox with a lantern found an old tunnel under the mountains! Her name is Pip, and her crews are snowed in at High Pass. Can you help them share their supplies?':'A light answered from the other side of Mount Twelve! Millie needs your help to bring water back to the valley.';
+      body=heading(early()?'A light in the snow':'A letter from Millie',early()?'Through the old tunnel':'Beyond the mountains')+words(spoken)+main('start','Unfold the new map ↑');
+    }else if((i===1||i===2)&&!valleyOpen()){
+      spoken='Snow still blocks this trail. Restore Triple Jungle and Squarestone Valley, and your ×3 and ×4 facts will clear it.';
+      body=heading('Further up the river',names[i])+words(spoken)+main('leave','Back to the realms')+btn('pin0','See High Pass');
     }else if(i<3&&i>Q.current(s)){
-      body=heading('Further up the river',names[i])+words(!s.solved?'Earn two stars at High Pass to open the trail to Timber Yard.':'Restore '+names[Q.current(s)]+' first to open this part of the trail.')+next;
+      body=heading('Further up the river',names[i])+words(Q.starsAt(s,Q.current(s))>=2?'This trail opens when division is sticking. Pack practice loads at '+names[Q.current(s)]+' on two different days.':'Earn two stars at '+names[Q.current(s)]+', then pack some practice loads, to open this part of the trail.')+next;
     }else if(i>=3){
       const bank=i===3?'pear':'slate';
       body=heading(tag,names[i])+words(stories[i])+
         (level===3&&i<=4?(s.bank===bank?'<strong>✓ Marked on your map</strong>':main(bank,'Mark this bank first'))+btn('mill','Visit Millie at home'):'')+
         next;
-    }else{
-      const resume=s.paused[i]||s.work&&Q.task(s).site===i;
-      const home=i===2&&level===3;
-      body=heading(tag,names[i])+words(resume?'Your supplies are right where you left them.':home?
-        'Which bank would you visit first? Mark your favorite on the map. Both trails are previews.':
-        i<level?'Another shipment is ready. Try a different amount.':stories[i]);
-      if(home){
-        body+=`<div class="rv-row">${btn('pear',(s.bank==='pear'?'✓ ':'')+'West · Pears')}${btn('slate',(s.bank==='slate'?'✓ ':'')+'East · Slate')}</div>`+
-          main('mill',state.campV2?.millStyle?'Visit my watermill':'Build the second wheel →');
-      }
-      body+=btn('begin',resume?'Resume the puzzle':i<level?'Try a new shipment':['Share the bread','Bundle the logs','Repair the wheels'][i],home?'':'rv-main');
-      if(i<Q.current(s))body+=btn('next','Continue to '+names[Q.current(s)]+' ↑');
     }
-    panel.innerHTML=A.scene(scene,level>i||mode==='turn')+'<div class="rv-sheet">'+body+(mode==='task'?'':meter)+'</div>';
-    if(spoken&&!feedback)sayAuto(spoken);
+    panel.innerHTML=A.scene(scene,level>i)+'<div class="rv-sheet">'+body+meter+'</div>';
+    if(spoken)sayAuto(spoken);
   }
-  return {open,mount,dispose,visitMill,visitPass};
+  return {deliver,visit,open,mount,dispose,visitMill,visitPass};
 })();

@@ -1,5 +1,5 @@
 /* Times Quest service worker — offline-first app shell */
-const CACHE = 'times-quest-v130';
+const CACHE = 'times-quest-v135';
 const BUILD = CACHE.slice('times-quest-'.length);
 const SQUARESTONE_ART=['landscape','ruins','foundation','walls','restored','celebrated'].map(name=>`./art/realm/squarestone/${name}-v1.webp`);
 const PAINTED_REALM_ART=Object.fromEntries(Array.from({length:13},(_,f)=>[f,f===4?[]:['ruins','foundation','walls','restored','celebrated','landscape'].map(stage=>`./art/realm/scenes/x${f}/${stage}-${stage==='landscape'?'v1':'v2'}.webp`)]));
@@ -16,6 +16,11 @@ const CORE = [
   './camp-content.js',
   './math-visuals.js',
   './mistakes.js',
+  './division-memory.js',
+  './family-note.js',
+  './family-merge.js',
+  './family-sync.js',
+  './family-sync-ui.js',
   './narrate.js',
   './expedition.js',
   './math-visuals.css',
@@ -42,6 +47,11 @@ const CORE = [
   './high-pass-ui.js',
   './high-pass.css',
   './river-quest.js',
+  './worksite.js',
+  './worksite-art.js',
+  './worksite-ui.js',
+  './practice-loads.js',
+  './practice-loads-ui.js',
   './river-art.js',
   './river-ui.js',
   './river.css',
@@ -372,6 +382,8 @@ self.addEventListener('activate', (e) => {
 
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
+  // Family sharing always talks to the server. A cached answer here could undo progress.
+  if(url.origin===location.origin&&url.pathname.startsWith('/api/'))return;
 
   // App shell + same-origin: cache-first, fall back to network, then to cached index for navigations
   if (url.origin === location.origin && e.request.method==='GET') {
