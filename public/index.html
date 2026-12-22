@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="app-build" content="v130">
+<meta name="app-build" content="v137">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Times Quest: The Climb to Mount Twelve</title>
 <meta name="theme-color" content="#1A1538">
@@ -129,6 +129,10 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,[role="button"]:
 .update-tools h3 small{color:#426356;font:800 13px var(--body)}
 .update-tools [role=status]{margin-top:8px;font-weight:800;color:#2f5a50}
 #parent-body .card button[onclick="showTitle()"]{margin-bottom:10px}
+.safe-card p{margin:8px 0;font-size:15px;line-height:1.45}.safe-warn{padding:9px 12px;border-radius:12px;background:#FFF0CC;color:#6B3F00!important;font-weight:800}.btn.ghost.dark{color:#2D2A4A;background:#E5DDF4}.safe-card .btn-row,.share-sheet .btn-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.safe-card .btn,.share-sheet .btn{min-height:44px}
+.share-sheet{text-align:left}.share-facts{margin:10px 0;padding:0;list-style:none}.share-facts li{margin:9px 0;line-height:1.45}.share-facts select{display:block;width:100%;min-height:44px;margin-top:5px;font:inherit;font-weight:700;border-radius:12px;border:2px solid #cbbf9e;background:#fff;color:#2D2A4A;padding:6px 8px}.family-code{margin:12px 0;padding:14px 8px;border-radius:14px;background:#173B40;color:#FFE8A8;font:800 clamp(15px,4.6vw,21px)/1.5 ui-monospace,Consolas,monospace;text-align:center;user-select:all}.join-code{display:block;box-sizing:border-box;width:100%;min-height:50px;margin-top:8px;padding:8px 10px;border-radius:12px;border:2px solid #cbbf9e;background:#fff;color:#2D2A4A;font:800 clamp(14px,4.2vw,18px) ui-monospace,Consolas,monospace;text-transform:uppercase}
+#nav button.needs-grownup{position:relative}#nav button.needs-grownup::after{content:'';position:absolute;top:6px;right:calc(50% - 20px);width:10px;height:10px;border-radius:50%;background:#FFB62E;border:2px solid #2D2A4A}
+.family-note p{margin:8px 0;font-size:16px;line-height:1.45}.family-note .family-next{font-size:13px;opacity:.85}.parent-group>.card,.parent-group>.journey-detail{margin-top:10px}
 .title-build{display:block;margin:14px auto 0;font:700 12px/1.5 var(--body);color:#ffefcb}
 
 /* ---------- bottom nav ---------- */
@@ -1119,13 +1123,22 @@ body.reduce-motion .camp-viewport{scroll-snap-type:none}
 <script src="high-pass.js"></script>
 <script src="high-pass-art.js"></script>
 <script src="high-pass-ui.js"></script>
+<script src="worksite.js"></script>
+<script src="practice-loads.js"></script>
 <script src="river-quest.js"></script>
+<script src="worksite-art.js"></script>
+<script src="worksite-ui.js"></script>
+<script src="practice-loads-ui.js"></script>
 <script src="river-ui.js"></script>
 <script src="device-check.js"></script>
 <script src="learning-journey.js"></script>
 <script src="realm-trail.js"></script>
 <script src="math-visuals.js"></script>
 <script src="mistakes.js"></script>
+<script src="division-memory.js"></script>
+<script src="turnaround.js"></script>
+<script src="division-grid.js"></script>
+<script src="family-note.js"></script>
 <script src="narrate.js"></script>
 <script src="expedition.js"></script>
 <script src="camp-guide.js"></script>
@@ -1134,6 +1147,9 @@ body.reduce-motion .camp-viewport{scroll-snap-type:none}
 <script src="camp-recovery.js"></script>
 <script src="journey-ui.js"></script>
 <script src="app-updates.js"></script>
+<script src="family-merge.js"></script>
+<script src="family-sync.js"></script>
+<script src="family-sync-ui.js"></script>
 <script src="opening.js"></script>
 <script src="guardian-chapters.js"></script>
 <script src="nine-lesson.js"></script>
@@ -1235,7 +1251,8 @@ async function createProfile(){
 }
 async function switchProfile(id){
   clearTimeout(saveTimer); resetCampEditor(); hallSel=new Set(); quiz=null; cancelAnimationFrame(qTimerRAF);
-  if(activeProfileId&&state) await storageSet(profileSaveKey(activeProfileId),JSON.stringify(state));
+  if(window.FamilyShare?.stale()) return;
+  await flushProfileSave();
   const p=profileBook.profiles.find(x=>x.id===id); if(!p) return;
   activeProfileId=id; let raw=await storageGet(profileSaveKey(id));
   try{ state=raw?JSON.parse(raw):p.snapshot||defaultState(); }catch(e){ state=p.snapshot||defaultState(); }
@@ -1526,7 +1543,7 @@ const RATING_LABEL = ["undiscovered","discovered","befriending","befriending","c
    Defaults below reproduce the game's original behaviour exactly, so an
    existing save that predates settings plays identically until something
    is changed on purpose. */
-const APP_VERSION = '0.54.0-beta.1';
+const APP_VERSION = '0.61.0-beta.1';
 const FAST_MS = 4000;          // default bonus window
 const WINDOW_CHOICES = [3000,4000,6000,8000];
 const ROUND_CHOICES  = [8,12,16];
@@ -1565,6 +1582,7 @@ const defaultState = () => ({
   facts: {},   // canonical fact records also carry intervalDays, dueOn, reviewStreak, lapses
   reviewHistory: [], // bounded first-attempt retrieval events for parent insights
   journey: LearningJourney.fresh(true),
+  division: DivisionMemory.normalize(null), // division facts, remembered apart from multiplication
   realms: Object.fromEntries(REALM_ORDER.map(f=>[f,{trial:false,conquered:false}])),
   realmRewardStars: Object.fromEntries(REALM_ORDER.map(f=>[f,0])),
   summitDone: false,
@@ -1631,6 +1649,7 @@ async function storageGet(key){
   return memoryFallback.get(key)||null;
 }
 async function storageSet(key,val){
+  if(key.startsWith('timesquest-')&&window.FamilyShare?.stale()) return; // Another tab matched with a second device; this one reloads.
   try{
     if(typeof window.storage!=='undefined' && window.storage.set){
       await window.storage.set(key,val); rememberSaved(key); return;
@@ -1687,6 +1706,7 @@ async function loadState(){
 function migrateState(){
   state.journey=LearningJourney.migrate(state.journey);
   state.river=RiverQuest.normalize(state.river);
+  state.division=DivisionMemory.normalize(state.division);
   if(!state.settings) state.settings={};
   Object.entries(PREF_DEFAULTS).forEach(([k,v])=>{ if(state.settings[k]===undefined) state.settings[k]=v; });
   // A hand-edited or corrupted value shouldn't be able to break a round.
@@ -1819,7 +1839,11 @@ function ensureCampClimber(){
 let saveTimer = null;
 function flushProfileSave(){
   clearTimeout(saveTimer);
-  if(state&&activeProfileId)return Promise.all([storageSet(profileSaveKey(activeProfileId),JSON.stringify(state)),persistProfileBook()]);
+  if(!state||!activeProfileId)return;
+  // `savedAt` moves only when something really changed, so two open devices never keep echoing each other.
+  let kept=null;try{kept=localStorage.getItem(profileSaveKey(activeProfileId));}catch(e){}
+  if(kept!==JSON.stringify(state)){state.savedAt=Date.now();window.FamilyShare?.nudge();}
+  return Promise.all([storageSet(profileSaveKey(activeProfileId),JSON.stringify(state)),persistProfileBook()]);
 }
 function saveState(){
   if(!state||!activeProfileId) return;
@@ -1875,6 +1899,15 @@ function dueFactEntries(limit=roundLen()){
     .sort((a,b)=>reviewPriority(b)-reviewPriority(a))
     .slice(0,limit);
 }
+/* Everything ready to remember today, as questions: multiplication and division in one list.
+   When both are waiting, a short warm-up always includes at least one of each. */
+function dueReviews(limit=roundLen()){
+  const times=dueFactEntries(Infinity).map(e=>{const [a,b]=e[0].split('*').map(Number);return {p:reviewPriority(e),make:()=>makeQ(a,b)};});
+  const shares=DivisionMemory.due(state.division,dateKey()).map(e=>({p:e.priority,share:true,make:()=>DivisionMemory.question(e)}));
+  const all=[...times,...shares].sort((x,y)=>y.p-x.p),out=all.slice(0,limit);
+  if(limit>1&&times.length&&shares.length)for(const kind of [true,undefined])if(!out.some(e=>e.share===kind))out[out.length-1]=all.find(e=>e.share===kind);
+  return out.map(e=>e.make());
+}
 function reviewSummary(){
   const learned=Object.values(state.facts).filter(f=>(f.c||0)>0);
   const due=learned.filter(f=>factIsDue(f));
@@ -1886,7 +1919,7 @@ function reviewSummary(){
 }
 function scheduleRetrieval(q,f,correct,fast,retrieval=quiz||{}){
   const today=dateKey();
-  if(q.reviewRound||q.assisted||retrieval.retry||q.strategyUsed||q.modeled) return;
+  if(q.reviewRound||q.assisted||retrieval.retry||q.strategyUsed||q.modeled||q.text?.includes('÷')) return;
   state.reviewHistory.push({day:today,key:fkey(q.a,q.b),ok:!!correct,mode:retrieval.mode});
   state.reviewHistory=state.reviewHistory.slice(-240);
   const previous=f.last, wasDue=!f.dueOn||f.dueOn<=today;
@@ -1947,6 +1980,7 @@ function unlockedFamilies(){
 }
 function conqueredFamilies(){ return REALM_ORDER.filter(f=>state.realms[f].conquered); }
 function currentFamily(){ const u=unlockedFamilies(),active=state.journey?.activeFamily; return active!==null&&u.includes(active)&&!state.realms[active].conquered?active:u.find(f=>!state.realms[f].conquered)??u[u.length-1]; }
+const passOpen=()=>HighPass.isOpen(REALM_ORDER.filter(f=>state.realms[f].conquered));
 function allConquered(){ return REALM_ORDER.every(f=>state.realms[f].conquered); }
 
 /* ---------- sound ---------- */
@@ -2047,6 +2081,7 @@ function showScreen(id){
     if(current) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');
   });
   if(id==='screen-map'||id==='screen-results')refreshSaveStatus();
+  if(id==='screen-map')window.FamilyShare?.arrived();
   if(id==='screen-map') renderMap();
   if(id==='screen-journey')renderJourney();
   if(id==='screen-hall') renderHall();
@@ -2100,7 +2135,7 @@ function questText(){return {t:'Today’s expedition',s:'Remember, learn, then b
 /* Today's expedition: remember → learn → build, with a visible finish line. Rules live in expedition.js. */
 function expeditionToday(){const day=dateKey();if(state.journey.today?.day!==day)state.journey.today=Expedition.normalize(null,day);return state.journey.today;}
 function markExpedition(step){state.journey.today=Expedition.mark(expeditionToday(),dateKey(),step);}
-function expeditionView(){const t=expeditionToday();return Expedition.view({...t,skipRemember:t.skipRemember||dayOffers().review},dateKey(),{due:dueFactEntries(4).length});}
+function expeditionView(){const t=expeditionToday();return Expedition.view({...t,skipRemember:t.skipRemember||dayOffers().review},dateKey(),{due:dueReviews(4).length});}
 function helpingPoof(){return state.journey.zeroChapter&&!state.realms[0].conquered&&currentFamily()===0;}
 function expeditionStrip(){
   if(helpingPoof()){
@@ -2192,26 +2227,67 @@ function claimRealmStarRewards(fam){
 }
 /* One button that picks the right next thing, so opening the app to a menu of
    four modes he has no basis for choosing between is optional, not mandatory. */
+/* The worksite that can move forward today: an open job, then the next stop to restore, then a third star. */
+function valleyStop(river){
+  const day=dateKey(),ready=i=>RiverQuest.starsAt(river,i)<3&&!RiverQuest.waitingAt(river,i,day),open=RiverQuest.active(river);
+  if(open)return open;
+  if(river.solved>=1&&river.solved<4&&RiverQuest.starsAt(river,RiverQuest.current(river))<2)return RiverQuest.current(river);
+  return [1,2].find(i=>RiverQuest.starsAt(river,i)>=2&&ready(i))||0;
+}
+/* Practice that would help today at the end of the open trail. A saved load is always worth finishing. */
+function practiceOffer(river){
+  const saved=river.loads.findIndex(L=>L.run),p=RiverQuest.practice(river,dateKey()),stop=saved>=0?saved:p?.status==='go'?p.stop:-1;
+  return stop<0?null:{icon:'map',label:(saved>=0?'Finish my practice load at ':'Pack a practice load at ')+RiverChart.names[stop],sub:stop<2?'Opens the trail to '+RiverChart.names[stop+1]:'Make division stick',fn:RiverJourney.visit,args:[stop]};
+}
+/* While Mount Twelve is still ahead, the pass is offered once a day beside the realms. Opening it, or
+   "Not today", hands the button back to the realms. */
+function passOffer(){
+  if(!passOpen()||allConquered()||dayOffers().pass)return null;
+  const river=RiverQuest.normalize(state.river),p=river.pass,stars=HighPass.stars(p);
+  const go=(label,sub,fn=RiverJourney.visitPass,args=[])=>({icon:'map',label,sub:'High Pass · '+sub,fn,args,offer:'pass'});
+  if(!river.seen)return go('A light on the mountain','a fox needs help sharing',RiverJourney.open);
+  if(p.active)return go('Continue at High Pass','your delivery is saved');
+  const next=HighPass.waitingFor(p,REALM_ORDER.filter(f=>state.realms[f].conquered))[0];
+  if(next!==undefined)return go(REALMS[next].petName.split(' ')[0]+' sent a delivery',`three loads with your ×${next} facts`,RiverJourney.deliver,[next]);
+  if(stars<2)return go('Help Pip at High Pass',stars+'/3 stars');
+  const load=practiceOffer(river);if(load)return {...load,offer:'pass'};
+  if(stars<3&&!HighPass.waiting(p,dateKey()))return go('Earn my third star at High Pass',stars+'/3 stars');
+  if([3,4].every(f=>state.realms[f].conquered)){const i=valleyStop(river);if(i)return {...go((RiverQuest.starsAt(river,i)>=2?'Earn my third star at ':'Continue to ')+RiverChart.names[i],'',RiverJourney.visit,[i]),sub:'The Divided Kingdom · '+RiverQuest.starsAt(river,i)+'/3 stars'};}
+  return null;
+}
+/* The Divided Kingdom's next step, or null when nothing is waiting there today. */
+function riverAction(){
+  const river=RiverQuest.normalize(state.river),names=RiverChart.names;
+  const go=(label,sub)=>({icon:'map',label,sub:'The Divided Kingdom · '+sub,fn:RiverJourney.open,args:[]});
+  if(!river.seen)return go('Beyond Mount Twelve',RiverQuest.level(river)+'/3 restored');
+  if(river.pass.active)return go('Continue at High Pass','your delivery is saved');
+  const stop=RiverQuest.active(river)??RiverQuest.current(river);
+  const load=RiverQuest.active(river)===null&&practiceOffer(river);if(load)return load;
+  if(RiverQuest.active(river)!==null||RiverQuest.starsAt(river,stop)<2)return {...go('Continue to '+names[stop],RiverQuest.level(river)+'/3 restored'),fn:RiverJourney.visit,args:[stop]};
+  if(river.solved===4&&!state.campV2?.millStyle)return {icon:'camp',label:'Build Millie’s second wheel',sub:'Your free Splitwheel blueprint · Willowbrook',fn:RiverJourney.visitMill,args:[]};
+  // The third star needs two patrols on different days, so it is offered only on a day it can move forward.
+  if(HighPass.stars(river.pass)<3&&!HighPass.waiting(river.pass,dateKey()))return {...go('Earn my third star at High Pass',HighPass.stars(river.pass)+'/3 stars'),fn:RiverJourney.visitPass};
+  const star=valleyStop(river);if(star)return {...go('Earn my third star at '+names[star],RiverQuest.starsAt(river,star)+'/3 stars'),fn:RiverJourney.visit,args:[star]};
+  const next=HighPass.waitingFor(river.pass,REALM_ORDER)[0];
+  if(next!==undefined)return {...go(REALMS[next].petName.split(' ')[0]+' sent a delivery',`three loads with your ×${next} facts`),fn:RiverJourney.deliver,args:[next]};
+  return null;
+}
 function nextAction(){
-  if(allConquered()&&!state.journey.resume&&!state.journey.current&&(!state.river?.seen||state.river.work||state.river.pass?.active||state.river.solved<4)){
-    const river=RiverQuest.normalize(state.river);
-    const stop=river.pass.active?0:RiverQuest.task(river)?.site??RiverQuest.current(river);
-    return {icon:'map',label:river.seen?'Continue to '+RiverChart.names[stop]:'Beyond Mount Twelve',sub:'The Divided Kingdom · '+RiverQuest.level(river)+'/3 restored',fn:RiverJourney.open,args:[]};
-  }
-  if(allConquered()&&state.river?.solved===4&&!state.campV2?.millStyle&&!state.journey.resume&&!state.journey.current)
-    return {icon:'camp',label:'Build Millie’s second wheel',sub:'Your free Splitwheel blueprint · Willowbrook',fn:RiverJourney.visitMill,args:[]};
   if(!state.journey.onboardingDone)return {icon:'learn',label:'Start my expedition',sub:'Plant your first garden in Willowbrook',fn:startWelcome,args:[]};
   if(state.journey.resume)return {icon:'learn',label:'Resume my round',sub:'Continue from your last question',fn:resumeRound,args:[]};
   if(state.journey.current)return {icon:'learn',label:'Continue my lesson',sub:'Your guardian is waiting',fn:resumeLesson,args:[]};
   // A returning day starts with memory: a short warm-up of due facts, then a Fact Trail from an earlier day. Both can be skipped.
-  const today=dateKey(),offers=dayOffers(),due=offers.review?0:dueFactEntries(4).length;
+  const today=dateKey(),offers=dayOffers(),due=offers.review?0:dueReviews(4).length;
   if(!offers.review&&due>=3)return {icon:'heal',label:'Warm up with facts to remember',sub:`${Math.min(4,due)} facts from earlier days · no timer`,fn:startWarmup,args:[],offer:'review'};
   // Today's expedition ends in Willowbrook: once a learning step is done, the one button leads there.
   const exp=expeditionToday();
   if(!helpingPoof()&&exp.learn&&!exp.build&&!exp.keepLearning){const r=campRequest();return {icon:'camp',label:'Build in Willowbrook',sub:r&&!r.noSpace&&Number.isInteger(r.each)?`${r.name} needs ${r.family} rows of ${r.each} · the last step for today`:'Use today’s gems · the last step for today',fn:visitCamp,args:[],offer:'build'};}
   const trailFam=REALM_ORDER.find(f=>state.realms[f].conquered&&realmStars(f).stars<3&&(state.realms[f].conqueredDay||'')<today);
   if(!offers.trail&&trailFam!==undefined)return {icon:'target',label:'Fact Trail facts are ready',sub:`×${trailFam} · ${factTrailProgress(trailFam).count}/13 checked · from an earlier adventure`,fn:startFactTrail,args:[trailFam],offer:'trail'};
+  const pass=passOffer();if(pass)return pass;
   if(allConquered()){
+    if(!state.summitDone&&!offers.summit) return {icon:'summit', label:'Climb to the Summit', sub:SUMMIT_STAGES[state.journey.summitStage||0].name+' · solve 3 of 4 independently', fn:startSummit, args:[],offer:'summit'};
+    const river=riverAction();if(river)return river;
     if(!state.summitDone) return {icon:'summit', label:'Climb to the Summit', sub:SUMMIT_STAGES[state.journey.summitStage||0].name+' · solve 3 of 4 independently', fn:startSummit, args:[]};
     return getWeakFacts().length
       ? {icon:'heal', label:'Tricky Fact Workshop', sub:'Shore up the tricky ones', fn:startWeakWorkout, args:[]}
@@ -2571,8 +2647,11 @@ function checkAnswer(){
   const independent=!quiz.retry&&!q.reviewRound&&!q.assisted;
   if(independent)quiz.independentAttempts++;
   const operation=q.text.includes('÷')?'divide':q.text.includes('?')?'missing-factor':'multiply';
-  LearningJourney.record(fact(q.a,q.b),{correct:parseInt(quiz.answer,10)===q.ans,assisted:!independent,modeled:!!q.strategyUsed,context:quiz.mode,elapsed,operation,day:dateKey()});
-  const f=fact(q.a,q.b);
+  // A division answer updates division memory only. It never raises or lowers a multiplication fact.
+  const share=operation==='divide'?q.text.split(' ÷ ').map(Number):null;
+  if(share)DivisionMemory.record(state.division,{divisor:share[1],quotient:q.ans,correct:parseInt(quiz.answer,10)===q.ans,helped:!independent,modeled:!!q.strategyUsed,day:dateKey()});
+  else LearningJourney.record(fact(q.a,q.b),{correct:parseInt(quiz.answer,10)===q.ans,assisted:!independent,modeled:!!q.strategyUsed,context:quiz.mode,elapsed,operation,day:dateKey()});
+  const f=share?{c:0,w:0,streak:0,rating:0,lapses:0}:fact(q.a,q.b);
   const correct=parseInt(quiz.answer,10)===q.ans;
   if(independent)q.independentOk=correct;
 
@@ -2586,7 +2665,7 @@ function checkAnswer(){
       const realm=state.realms[q.a];
       realm.trailFacts=RealmTrail.clean([...(realm.trailFacts||[]),q.b]);
     }
-    if(quiz.mode==='fact-trail'&&q.a===quiz.fams[0]){
+    if(quiz.mode==='fact-trail'&&operation==='multiply'&&q.a===quiz.fams[0]){
       RealmTrail.record(state.realms[q.a],q.b,{correct:true,independent});
       // Claim immediately with the saved answer, including if the child leaves
       // during feedback. The same round grant carries it to camp exactly once.
@@ -2686,6 +2765,7 @@ function showHint(q){
     : `The answer is ${q.ans}`;
   const reviewNote=q.reviewQueued
     ? `<div class="hint-review-note">↻ We will revisit this fact once. Extra help is always available.</div>`
+    : q.turn&&quiz.mode==='fact-trail'?'<div class="hint-review-note">This one is extra. Your star does not depend on it, and it will come back another day.</div>'
     : quiz.mode==='fact-trail'?'<div class="hint-review-note">This fact stays on your trail for another round. Try it on your own then. Your checked facts are safe.</div>':'';
   // Name the slip the child actually made before the general strategy.
   const oneLight=['lantern','transfer'].includes(q.encounter)&&q.a===9&&q.b>1&&q.ans===9*q.b&&q.lastGiven===10*q.b-1&&!q.assisted;
@@ -2747,6 +2827,7 @@ function finishQuiz(failed=false){
     headline=trail.count===13?'Third star earned!':added?`${added} new fact${added===1?'':'s'} checked!`:'A helpful practice stop';
     em=trail.count===13?'⭐':'🌿';
     sub=trail.count===13?'All 13 facts explored. You completed this realm’s three-star adventure!':`${trail.count}/13 checked. ${trail.remaining.length} left for your third star. ${added?'Your next round picks only unfinished facts.':'The facts you practised with help are ready to try again on your own.'}`;
+    const turned=qz.queue.filter(q=>q.turn&&q.independentOk).length;if(turned)sub+=` You also turned ${turned} fact${turned===1?'':'s'} into division!`;
   } else if(journeyOutcome){headline=journeyOutcome.headline;sub=journeyOutcome.sub;em='🌿';
   } else if(qz.mode==='trial' && passed){
     const first=!state.realms[qz.fams[0]].trial;
@@ -2819,7 +2900,8 @@ function finishQuiz(failed=false){
   // When building is all that is left of today's expedition, it becomes the one gold button.
   const lanternNext=qz.mode==='boss'&&fam1===9&&passed&&!state.campV2?.lanternSite;
   const cozyNext=qz.mode==='boss'&&fam1===0&&passed&&newPiece&&state.journey.zeroKit;
-  const crossing=allConquered()&&!state.river?.seen&&passed&&(qz.mode==='boss'||(qz.mode==='summit'&&state.summitDone));
+  const crossing=allConquered()&&!state.river?.seen&&passed&&qz.mode==='summit'&&state.summitDone;
+  const tunnel=!crossing&&passOpen()&&!allConquered()&&!state.river?.seen&&passed&&qz.mode==='boss';
   const buildNext=qz.mode!=='summit'&&!lanternNext&&!cozyNext&&!helpingPoof()&&!expeditionToday().keepLearning&&expeditionToday().learn&&!expeditionToday().build&&!['siege','readiness','placement'].includes(qz.mode);
   $('results-body').innerHTML=`
     ${saveWarningMarkup()}
@@ -2834,6 +2916,7 @@ function finishQuiz(failed=false){
       ${buildNext&&!crossing?'<button class="btn gold" data-expedition="build" onclick="visitCamp()">Build in Willowbrook · last step for today</button>':''}
       <button class="btn ${(buildNext&&!crossing)||cozyNext||lanternNext?'result-alt':'gold'}" onclick="${next.primary.action}">${next.primary.label}</button>
       ${crossing?'<button class="btn result-alt" onclick="RiverJourney.open()">A light beyond Mount Twelve →</button>':''}
+      ${tunnel?'<button class="btn result-alt" onclick="RiverJourney.open()">A light on the mountain →</button>':''}
       ${next.secondary?`<button class="btn result-alt" onclick="${next.secondary.action}">${next.secondary.label}</button>`:''}
     </div>
     <p class="result-summary">${summary}</p>
@@ -2875,9 +2958,17 @@ function startFactTour(fam){
   startQuiz({mode:'learn',fams:[fam],queue,timed:false,title:'Learn'});
   toast(`🧠 ${REALMS[fam].strategy}`);
 }
+/* Division joins a realm's own rounds once High Pass has taught fair sharing. Rounds that decide stars 1 and 2 never use it. */
+function sharingLearned(){return HighPass.stars(state.river.pass)>=1||state.river.solved>=1;}
+function turnarounds(facts,count){return sharingLearned()?Turnaround.pick(state.division,facts,count,{day:dateKey()}):[];}
+/* Facts of a family the child gets right lately, as [a,b] pairs. */
+function knownFacts(fam){
+  const done=factTrailProgress(fam).done;
+  return Array.from({length:13},(_,b)=>b).filter(b=>{const f=state.facts[fkey(fam,b)];return f?(f.rating||0)>=3:done.includes(b);}).map(b=>[fam,b]);
+}
 function startPractice(fam){
   lastConfig={fn:startPractice,args:[fam]};
-  const queue=[...warmupQs(fam), ...weightedFamilyFacts(fam,roundLen())];
+  const turns=turnarounds(knownFacts(fam),2),queue=[...warmupQs(fam), ...weightedFamilyFacts(fam,roundLen()-turns.length), ...turns];
   startQuiz({mode:'practice',fams:[fam],queue,timed:false,title:'Practice'});
 }
 function startFactTrail(fam){
@@ -2892,6 +2983,9 @@ function startFactTrail(fam){
     if(fam===0&&i%3===1)return {a:0,b,text:`0 × ${b}`,ans:0,prompt:`No baskets were delivered. Each would hold ${b} seeds. How many seeds arrived?`};
     return {a:fam,b,text:`${fam} × ${b}`,ans:fam*b,prompt:'One correct answer on your own checks this fact. Take all the time you need.'};
   });
+  // Two extra questions turn checked facts into division. They never decide the star.
+  const known=trail.done.length>2?trail.done:[...trail.done,...queue.map(q=>q.b)];
+  queue.push(...turnarounds(known.map(b=>[fam,b]),2));
   startQuiz({mode:'fact-trail',fams:[fam],queue,timed:false,trailStartCount:trail.count,title:`Star 3 · ×${fam} Fact Trail`});
 }
 function challengeLength(){return 6;}
@@ -3101,7 +3195,7 @@ let hallSel=new Set();
 function renderHall(){
   const unlocked=unlockedFamilies();
   const weak=getWeakFacts();
-  const due=dueFactEntries(roundLen());
+  const due=dueReviews(roundLen());
   const recommended=due.length
     ? {title:'Daily Review',copy:`${due.length} fact${due.length===1?' is':'s are'} ready for a spaced recall check today. No timer.`,fn:'startDailyReview()',icon:'repeat'}
     : weak.length
@@ -3129,7 +3223,7 @@ function renderHall(){
     pick.appendChild(b);
   });
   $('hall-note').textContent = due.length
-    ? `Spaced review: ${due.length} learned fact${due.length===1?' is':'s are'} due today (${due.slice(0,3).map(([k])=>k.replace('*','×')).join(', ')}${due.length>3?'…':''})`
+    ? `Spaced review: ${due.length} learned fact${due.length===1?' is':'s are'} due today (${due.slice(0,3).map(q=>q.text).join(', ')}${due.length>3?'…':''})`
     : weak.length
     ? `Smart tracker: ${weak.length} fact${weak.length>1?'s':''} need extra love right now (${weak.slice(0,3).map(k=>k.replace('*','×')).join(', ')}${weak.length>3?'…':''})`
     : 'No weak facts detected — go catch some new monsters!';
@@ -3150,21 +3244,19 @@ function getWeakFacts(){
     .filter(([k,f])=> LearningJourney.needsHelp(f))
     .sort((a,b)=>reviewPriority(b)-reviewPriority(a)).map(([k])=>k);
 }
-function dayOffers(){const today=dateKey();if(state.journey.dayOffers?.day!==today)state.journey.dayOffers={day:today,review:false,trail:false};return state.journey.dayOffers;}
-function skipDayOffer(){const kind=$('continue-skip').dataset.offer;if(kind==='review'||kind==='trail'){dayOffers()[kind]=true;if(kind==='review')markExpedition('skipRemember');saveState();renderMap();}else if(kind==='build'){markExpedition('keepLearning');saveState();renderMap();}}
+function dayOffers(){const today=dateKey();if(state.journey.dayOffers?.day!==today)state.journey.dayOffers={day:today,review:false,trail:false,summit:false,pass:false};return state.journey.dayOffers;}
+function skipDayOffer(){const kind=$('continue-skip').dataset.offer;if(['review','trail','summit','pass'].includes(kind)){dayOffers()[kind]=true;if(kind==='review')markExpedition('skipRemember');saveState();renderMap();}else if(kind==='build'){markExpedition('keepLearning');saveState();renderMap();}}
 /* A four-fact warm-up from the spaced-review schedule. */
 function startWarmup(){
   dayOffers().review=true;
-  const due=dueFactEntries(4);if(!due.length){saveState();renderMap();return;}
-  const queue=due.map(([key])=>{const [a,b]=key.split('*').map(Number);return makeQ(a,b);});
+  const queue=dueReviews(4);if(!queue.length){saveState();renderMap();return;}
   lastConfig={fn:startDailyReview,args:[]};saveState();
   startQuiz({mode:'review',fams:unlockedFamilies(),queue,timed:false,title:'Warm-up'});
 }
 function startDailyReview(){
-  const due=dueFactEntries(roundLen());
+  const queue=dueReviews(roundLen()),due=queue.slice();
   if(!due.length){ toast('Your spaced review is caught up for today'); return; }
-  const queue=due.map(([key])=>{ const [a,b]=key.split('*').map(Number); return makeQ(a,b); });
-  const used=new Set(due.map(([key])=>key));
+  const used=new Set(due.map(q=>fkey(q.a,q.b)));
   getWeakFacts().forEach(key=>{
     if(queue.length>=roundLen()||used.has(key)) return;
     const [a,b]=key.split('*').map(Number); queue.push(makeQ(a,b)); used.add(key);
@@ -3186,6 +3278,7 @@ function startMixedMayhem(){
   const fams=unlockedFamilies();
   const queue=[];
   for(let i=0;i<roundLen();i++){ const f=fams[Math.floor(Math.random()*fams.length)]; queue.push(makeQ(f,Math.floor(Math.random()*13))); }
+  turnarounds(fams.flatMap(knownFacts),3).forEach((q,i)=>queue[i*3+2]=q);
   startQuiz({mode:'practice',fams,queue,timed:false,title:'Mixed Mayhem'});
 }
 function startDivision(){
@@ -3286,12 +3379,23 @@ function backupStatus(){
   return `Last exported ${when.toLocaleDateString([], {month:'short',day:'numeric',year:'numeric'})} at ${when.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}`;
 }
 function switchButton(label,on,handler){ return `<button class="tg ${on?'on':''}" role="switch" aria-checked="${!!on}" aria-label="${label}" onclick="${handler}"><span class="sr-only">${label}: ${on?'on':'off'}</span></button>`; }
+/* First tries without help from the past week, both operations, for the note at the top of Parents. */
+function familyNote(){
+  const answers=[],recent=d=>{const n=dayDistance(d);return n>=0&&n<7;};
+  for(const [k,f] of Object.entries(state.facts)){const [a,b]=k.split('*').map(Number),fam=Math.max(a,b)<=1?a:[a,b].find(n=>n===currentFamily())??Math.max(a,b);
+    for(const e of LearningJourney.evidence(f)?.recent||[])if(e.day&&recent(e.day))answers.push({ok:e.ok,day:e.day,family:'×'+fam});}
+  for(const f of Object.values(state.division.facts))for(const e of f.recent)if(recent(e.day))answers.push({ok:e.ok,day:e.day,family:'division'});
+  const ask=[...getWeakFacts().slice(0,2).map(k=>k.replace('*',' × ')),...DivisionMemory.weak(state.division).slice(0,1).map(e=>`${e.total} ÷ ${e.divisor}`)];
+  if(ask.length<2)for(const q of dueReviews(4))if(ask.length<2&&!ask.includes(q.text))ask.push(q.text);
+  const chosen=ask.length>2?[ask[0],ask[2]]:ask;
+  return FamilyNote.build({name:profileById()?.name||'Your explorer',answers,secure:reviewSummary().secure+DivisionMemory.summary(state.division,dateKey()).secure,ask:chosen});
+}
 function renderParent(){
   rememberParentPanels();
   const unlocked=unlockedFamilies();
   const st=state.settings;
   const retention=reviewSummary();
-  const due=dueFactEntries(8);
+  const due=dueReviews(8);
   // family chips
   let chips='';
   REALM_ORDER.forEach(f=>{
@@ -3322,14 +3426,16 @@ function renderParent(){
   const fam=currentFamily();
   const modelled=Object.values(state.facts).reduce((n,f)=>n+(LearningJourney.evidence(f)?.modeled||0),0);
   const plan = due.length
-    ? `Start with Daily Review (${due.slice(0,4).map(([k])=>k.replace('*','×')).join(', ')}${due.length>4?'…':''}), then stop or play one short ×${fam} round.`
+    ? `Start with Daily Review (${due.slice(0,4).map(q=>q.text).join(', ')}${due.length>4?'…':''}), then stop or play one short ×${fam} round.`
     : weak.length
     ? `Try the Tricky Fact Workshop (${weak.slice(0,4).map(k=>k.replace('*','×')).join(', ')}). Then visit camp or finish for today.`
     : `${escapeHtml(nextAction().label)}. Follow the Adventure button for this next step, then use the supplies at camp or finish for today.`;
 
+  const note=familyNote(),shares=DivisionMemory.summary(state.division,dateKey());
   $('parent-body').innerHTML=`
+    <section class="card family-note" aria-label="Family note"><h3>${icon('parent')} This week</h3><p>${escapeHtml(note.week)}</p><p>${escapeHtml(note.kept)}</p><p><b>${escapeHtml(note.tonight)}</b></p><p class="family-next"><b>Next session:</b> ${plan}</p></section>
+    ${window.FamilyShare?FamilyShare.card():''}
     <div class="card"><h3>${icon('parent')} Current player</h3><button class="btn ghost small" onclick="showTitle()">Title screen</button><p><b>${profileById()?escapeHtml(profileById().name):'Climber'}</b> has a separate map, camp, cards, gems, and settings.</p><button class="btn secondary small" style="margin-top:9px" onclick="openProfileChooser()">Switch or add player</button><button class="btn ghost small" onclick="editExplorer()">Change my explorer</button></div>
-    <div class="card"><h3>${icon('target')} Suggested next session</h3><p>${plan}</p></div>
     <section class="card update-tools" aria-labelledby="app-update-heading">
       <h3 id="app-update-heading">App updates <small>· Build ${AppUpdates.build}</small></h3>
       <p>Updates install on the title screen. Repair refreshes the game and camp files, then redraws the map. Your explorers and progress stay on this device.</p>
@@ -3343,16 +3449,20 @@ function renderParent(){
       <p>Facts return after gradually longer gaps. A miss shortens the gap so it is practiced again soon.</p>
       <div class="retention-grid"><div class="retention-stat"><strong>${retention.due}</strong><span>Due today</span></div><div class="retention-stat"><strong>${retention.soon}</strong><span>Due next 7 days</span></div><div class="retention-stat"><strong>${retention.secure}</strong><span>Recalled after 14+ days</span></div><div class="retention-stat"><strong>${retention.accuracy===null?'—':retention.accuracy+'%'}</strong><span>Recent independent retrieval</span></div></div>
       <div class="retention-meter" aria-label="${retention.learned?Math.round(retention.secure/retention.learned*100):0}% of practiced facts are secure"><span style="width:${retention.learned?Math.round(retention.secure/retention.learned*100):0}%"></span></div>
-      <p style="font-size:12px">${modelled} attempts using a visible model across all visits. These are tracked separately from independent recall.</p><p style="font-size:12px">Percentage uses ${retention.recent} first attempts from the past 7 days (at most 240 recent records). Immediate corrections are excluded.</p><p style="font-size:12px"><b>${retention.secure} of ${retention.learned}</b> practiced facts were correctly recalled after a gap of at least two weeks.${due.length?` Due first: ${due.map(([k])=>k.replace('*','×')).join(', ')}.`:' Nothing is overdue today.'}</p>
+      <p style="font-size:12px">${modelled} attempts using a visible model across all visits. These are tracked separately from independent recall.</p><p style="font-size:12px">Percentage uses ${retention.recent} first attempts from the past 7 days (at most 240 recent records). Immediate corrections are excluded.</p><p style="font-size:12px"><b>${retention.secure} of ${retention.learned}</b> practiced facts were correctly recalled after a gap of at least two weeks.${due.length?` Due first: ${due.map(q=>q.text).join(', ')}.`:' Nothing is overdue today.'}</p>
     </div>
     <div class="card"><h3>${icon('cards')} Family progress</h3><div style="margin-top:8px">${chips}</div></div>
     <div class="card"><h3>${icon('heal')} Needs attention</h3>
       ${weak.length?`<div class="weak-list">${weak.map(k=>`<span class="weak-pill">${k.replace('*','×')}</span>`).join('')}</div>`:'<p>No struggling facts right now. 🎉</p>'}
       ${slow.length?`<p style="margin-top:10px"><b>Accurate but slow</b> (can take their time): ${slow.map(k=>k.replace('*','×')).join(', ')}</p>`:''}
     </div>
-    ${state.river?.seen?`<div class="card"><h3>The Divided Kingdom</h3><p>${RiverQuest.level(state.river)} of 3 places restored · High Pass ${HighPass.stars(state.river.pass)}/3 stars</p>
-      <p>${Math.min(14,state.river.pass.step)}/14 sharing deliveries · ${Math.max(0,state.river.pass.step-14)}/6 independent patrol problems. Patrols use fresh numbers after help and take place on two different days. Division stays separate from multiplication recall.</p>
+    ${state.river?.seen?`<div class="card"><h3>The Divided Kingdom</h3><p>${RiverQuest.level(state.river)} of 3 places restored · High Pass ${RiverQuest.starsAt(state.river,0)}/3 stars · Timber Yard ${RiverQuest.starsAt(state.river,1)}/3 · Splitwheel ${RiverQuest.starsAt(state.river,2)}/3</p>
+      <p><b>High Pass</b> is sharing: how many in each? <b>Timber Yard</b> is grouping: how many groups? <b>Splitwheel</b> asks both and has them decide which.</p>
+      <p>${Math.min(14,state.river.pass.step)}/14 sharing deliveries · ${Math.max(0,state.river.pass.step-14)}/6 independent patrol problems. Patrols use fresh numbers after help and take place on two different days.</p>
+      <p><b>Practice loads:</b> ${state.river.loads.map((L,i)=>RiverQuest.starsAt(state.river,i)<2?'':`${RiverChart.names[i]}: ${L.open?'ready':L.rounds?`${PracticeLoads.right(L)} of the last ${PracticeLoads.recent(L).length} right first time, ${L.days.length} of 2 days`:'not started'}`).filter(Boolean).join(' · ')||'they begin after two stars'}. The next stop opens at 8 of the last 10, over two days.</p>
+      <p><b>Division memory:</b> ${shares.tried?`${shares.correct} of ${shares.attempts} answers right without help across ${shares.tried} division fact${shares.tried===1?'':'s'} · ${shares.due} due for review · ${shares.secure} remembered after two weeks`:'no answers without help yet'}. Kept separate from multiplication.</p>
       <p>Ask your explorer to share 18 loaves among 3 crews. How does 3 × 6 prove the shares are fair?</p></div>`:''}
+    ${DivisionGrid.card()}
     <div class="card"><h3>${icon('spark')} Habit</h3><p>Learning visits in the past week: <b>${state.journey.days.filter(d=>dayDistance(d)>=0&&dayDistance(d)<7).length}</b> • Gems: <b>${state.gems}</b> • Quest today: <b>${state.questDone?'done':'not yet'}</b></p></div>
     <div class="card"><h3>${icon('target')} Fact heatmap (row × column)</h3>
       <p style="margin-bottom:8px;font-size:12px">Gray = undiscovered • Rust / amber = befriending • Green = companion • Gold = shiny companion</p>
@@ -3407,7 +3517,7 @@ function renderParent(){
     <div class="card backup-vault"><h3>${icon('backpack')} Protected family backup</h3>
       ${storageNote()}
       <p>Save every climber and all progress in one password-protected file. Use it to recover this device or move the whole family to another one.</p>
-      <p class="backup-privacy">Private by design: encryption happens on this device. Times Quest does not receive the file, the passphrase, or any child profile information.</p>
+      <p class="backup-privacy">Private by design: encryption happens on this device. Times Quest does not receive the file, the passphrase, or anything in it.</p>
       <div class="backup-pass-row">
         <div class="backup-fields">
           <label class="backup-field" for="family-backup-pass">Parent passphrase
@@ -3438,6 +3548,7 @@ function renderParent(){
       <p style="margin-top:10px;font-size:11px;color:#746b8f">Times Quest ${APP_VERSION} · save schema ${state.v}</p>
     </div>`;
   organizeParentPanels();
+  window.FamilyShare?.opened();
   AppUpdates.render();
   refreshDeviceCheck();
 }
@@ -3457,7 +3568,7 @@ function commitPref(k){
 function toggleSetting(k){ state.settings[k]=!state.settings[k]; commitPref(k); }
 function setPref(k,v){ state.settings[k]=v; commitPref(k); }
 function resetAll(){
-  if(confirm("Erase all progress and start the climb over?")){ state=defaultState(); saveState(); showScreen('screen-map'); toast("Fresh climb started! 🗻"); }
+  if(confirm("Erase all progress and start the climb over?"+(window.FamilyShare?.on()?' This also resets this climber on your other shared devices.':''))){ state=defaultState(); state.replacedAt=Date.now(); saveState(); showScreen('screen-map'); toast("Fresh climb started! 🗻"); }
 }
 
 /* ---------- save export / import ----------
@@ -3550,13 +3661,14 @@ async function decryptFamilyBackup(text,passphrase){
 }
 async function restoreFamilyBackupBundle(bundle){
   validateFamilyBackupBundle(bundle);
-  if(!confirm(`Replace every local climber with the ${bundle.profileBook.profiles.length}-climber family backup?`)) return false;
+  if(!confirm(`Replace every local climber with the ${bundle.profileBook.profiles.length}-climber family backup?${window.FamilyShare?.on()?' Your other shared devices will change too.':''}`)) return false;
   clearTimeout(saveTimer);
   const oldState=state,oldIds=profileBook.profiles.map(profile=>profile.id),migrated={};
   try{
     for(const profile of bundle.profileBook.profiles){
       state=JSON.parse(JSON.stringify(bundle.saves[profile.id]));
       migrateState();
+      state.replacedAt=state.savedAt=Date.now(); // A grown-up chose this version, so sharing keeps it.
       migrated[profile.id]=state;
     }
   }catch(e){ state=oldState; throw new Error('The backup could not be safely upgraded for this version.'); }
@@ -3567,6 +3679,7 @@ async function restoreFamilyBackupBundle(bundle){
   activeProfileId=nextActive; state=migrated[nextActive];
   await persistProfileBook();
   for(const id of oldIds) if(!migrated[id]) await storageRemove(profileSaveKey(id));
+  window.FamilyShare?.removed(oldIds.filter(id=>!migrated[id]));
   applyCalm();
   return true;
 }
@@ -3662,6 +3775,7 @@ function importSave(){
   if(!confirm("Replace all current progress with this backup?")) return;
   state=next;
   migrateState();
+  state.replacedAt=Date.now();
   saveState();
   toast('✅ Progress restored');
   showScreen('screen-map');
@@ -3950,7 +4064,7 @@ let heldPiece=null,pendingUpgrade=null,campUndo=null;
 function campMasteredCount(){return REALM_ORDER.filter(f=>state.realms[f]?.trial||(state.realmRewardStars[f]||0)>=1).length;}
 function isCampTester(){const p=profileBook.profiles.find(p=>p.id===activeProfileId);return !!p?.qa;}
 function campReviewQuestions(){const due=dueFactEntries(40).map(([key])=>{const [a,b]=key.split('*').map(Number);return {a,b};}).filter(q=>unlockedFamilies().includes(q.a)||unlockedFamilies().includes(q.b));const result=due.slice(0,2).map(q=>({a:q.a,b:q.b}));for(const q of weightedFamilyFacts(currentFamily(),3,false))if(result.length<2&&!result.some(p=>fkey(p.a,p.b)===fkey(q.a,q.b)))result.push({a:q.a,b:q.b});while(result.length<2)result.push({a:currentFamily(),b:LearningItems.pickAmounts(1,{avoid:result.map(r=>r.b)})[0]});return result;}
-function recordCampReview(event){if(!event.firstTry)return;const f=fact(event.a,event.b);LearningJourney.record(f,{correct:event.correct,day:dateKey(),operation:event.operation||'multiply',context:event.activity||'camp',modeled:event.modeled===true});if(event.correct)f.c++;else f.w++;if(!event.modeled){if(event.correct){f.rating=Math.min(5,f.rating+1);f.streak++;if(f.rating>=4)f.caught=true;if(f.rating>=5)f.shiny=true;}else{f.streak=0;f.rating=Math.max(1,f.rating-1);}}scheduleRetrieval(event,f,event.correct,false,{mode:'camp-review',retry:false});saveState();}
+function recordCampReview(event){if(!event.firstTry)return;if(event.operation==='divide'){DivisionMemory.record(state.division,{divisor:event.a,quotient:event.b,correct:event.correct,modeled:event.modeled===true,day:dateKey()});saveState();return;}const f=fact(event.a,event.b);LearningJourney.record(f,{correct:event.correct,day:dateKey(),operation:event.operation||'multiply',context:event.activity||'camp',modeled:event.modeled===true});if(event.correct)f.c++;else f.w++;if(!event.modeled){if(event.correct){f.rating=Math.min(5,f.rating+1);f.streak++;if(f.rating>=4)f.caught=true;if(f.rating>=5)f.shiny=true;}else{f.streak=0;f.rating=Math.max(1,f.rating-1);}}scheduleRetrieval(event,f,event.correct,false,{mode:'camp-review',retry:false});saveState();}
 let campV2Session=null;
 function resetCampEditor(){
   if(campV2Session){campV2Session.dispose();campV2Session=null;}
@@ -4000,10 +4114,11 @@ function enterCampV2(){
   if(state.summitDone)state.campV2.summitBeacon=true;
   if(state.river?.solved===4)state.campV2.millEarned=true;
   if(state.river?.pass)state.campV2=CampV2.syncDepot(state.campV2,HighPass.stars(state.river.pass));
+  if(state.river?.yard)state.campV2=CampV2.syncValley(state.campV2,RiverQuest.starsAt(state.river,1),RiverQuest.starsAt(state.river,2));
   try{
   campV2Session=CampV2.mount(host,{profileId:owner,currentProfileId:()=>activeProfileId,
-    onRiver:allConquered()?RiverJourney.open:null,
-    onPass:allConquered()?RiverJourney.visitPass:null,
+    onRiver:passOpen()?RiverJourney.open:null,
+    onPass:passOpen()?RiverJourney.visitPass:null,
     riverBank:state.river?.bank,
     getSave:()=>state.campV2,setSave:next=>{if(owner===activeProfileId){state.campV2=next;state.gems=next.gems;saveState();updateChips();}},
     guardians:REALM_ORDER.map(family=>({family,name:REALMS[family].petName,color:REALMS[family].color,defeated:!!state.realms[family].conquered})),

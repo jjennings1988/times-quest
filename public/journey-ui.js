@@ -300,7 +300,7 @@ function centerExplorer(){
   }else node.scrollIntoView({block:'center',behavior});
 }
 function showRealmList(){
-  openQuestCard(`<section class="journey-card"><h2>Choose a destination</h2>${allConquered()?'<button class="btn gold" onclick="closeQuestCard();RiverJourney.open()">The Divided Kingdom ↑</button><button class="btn secondary" onclick="closeQuestCard();startSummit()">Climb Mount Twelve</button>':''}${guardianLetter()}<div class="journey-route-grid">${REALM_ORDER.map(f=>`<button onclick="closeQuestCard();${unlockedFamilies().includes(f)?`openRealm(${f})`:`startReadiness(${f})`}"><strong>${REALMS[f].name} · ×${f}</strong><span>${unlockedFamilies().includes(f)?`${realmStars(f).stars} of 3 stars`:'Try a starting check'}</span></button>`).join('')}</div></section>`);
+  openQuestCard(`<section class="journey-card"><h2>Choose a destination</h2>${passOpen()?'<button class="btn gold" onclick="closeQuestCard();RiverJourney.open()">The Divided Kingdom ↑</button>':''}${allConquered()?'<button class="btn secondary" onclick="closeQuestCard();startSummit()">Climb Mount Twelve</button>':''}${guardianLetter()}<div class="journey-route-grid">${REALM_ORDER.map(f=>`<button onclick="closeQuestCard();${unlockedFamilies().includes(f)?`openRealm(${f})`:`startReadiness(${f})`}"><strong>${REALMS[f].name} · ×${f}</strong><span>${unlockedFamilies().includes(f)?`${realmStars(f).stars} of 3 stars`:'Try a starting check'}</span></button>`).join('')}</div></section>`);
 }
 function improveMapNavigation(){
   document.querySelectorAll('#map-trail .realm-node').forEach((node,i)=>{
@@ -311,8 +311,9 @@ function improveMapNavigation(){
   });
   const summit=document.querySelector('.summit-node .realm-bubble');summit.setAttribute('role','button');summit.tabIndex=allConquered()?0:-1;summit.setAttribute('aria-disabled',String(!allConquered()));summit.setAttribute('aria-label','Mount Twelve summit');summit.onkeydown=e=>{if(allConquered()&&(e.key==='Enter'||e.key===' ')){e.preventDefault();startSummit();}};
   const controls=$('journey-map-controls');
-  const due=dueFactEntries(3),resume=state.journey.current;
+  const due=dueReviews(3),resume=state.journey.current;
   controls.innerHTML=`<button onclick="centerExplorer()" aria-label="Find my explorer">⌖</button><button onclick="showRealmList()" aria-label="Choose a realm">Realms</button>
+    ${passOpen()&&!allConquered()?`<button class="pass-door" onclick="RiverJourney.open()" aria-label="High Pass, ${HighPass.stars(state.river.pass)} of 3 stars. Go through the tunnel">⛰ High Pass</button>`:''}
     ${useChartMap()||due.length||resume?'<details><summary>Tools</summary><div class="map-tools">':''}${typeof useChartMap==='function'&&useChartMap()?'<button onclick="MapZoom.step(-1)" aria-label="Zoom out of the map">−</button><button onclick="MapZoom.step(1)" aria-label="Zoom in to the map">+</button><button onclick="toggleChartPencil()" aria-pressed="${!!state.settings.chartPencil}" aria-label="Pencil map, without colour">Pencil</button><button onclick="showMapKey()" aria-label="What the map symbols mean">Key</button>':''}${due.length?`<button onclick="startShortReview()">Revisit ${due.length} facts</button>`:''}${resume?'<button onclick="resumeLesson()">Resume lesson</button>':''}${useChartMap()||due.length||resume?'</div></details>':''}`;
 }
 /* Pencil: the whole chart as it looks before a realm is restored, lights and all. */
@@ -339,13 +340,23 @@ function showMapKey(){
   ];
   openQuestCard(`<section class="journey-card"><h2>Reading the map</h2><p>Tap a place or its name. Look for your gold number to keep going. Dotted seals are places you can peek at.</p><p>Earn a star to start building. Help your guardian to restore the land. Finish the Fact Trail for a celebration!</p><ul class="map-key">${rows.join('')}</ul><p><small>Pinch to zoom or use the + and − buttons under Tools. Your buildings change the picture of Willowbrook.</small></p><button class="btn gold" onclick="closeQuestCard()">Back to the map</button></section>`);
 }
-function startShortReview(){const due=dueFactEntries(3);if(!due.length){toast('Your review is up to date');return;}lastConfig={fn:startShortReview,args:[]};startQuiz({mode:'review',fams:unlockedFamilies(),queue:due.map(([k])=>{const [a,b]=k.split('*').map(Number);return makeQ(a,b);}),timed:false,title:'A visit with familiar facts'});}
-let parentOpenPanels=new Set();
-function rememberParentPanels(){parentOpenPanels=new Set([...document.querySelectorAll('#parent-body details[data-parent-panel][open]')].map(e=>e.dataset.parentPanel));}
+function startShortReview(){const queue=dueReviews(3);if(!queue.length){toast('Your review is up to date');return;}lastConfig={fn:startShortReview,args:[]};startQuiz({mode:'review',fams:unlockedFamilies(),queue,timed:false,title:'A visit with familiar facts'});}
+let parentOpenPanels=new Set(),parentOpenGroups=new Set();
+function rememberParentPanels(){parentOpenPanels=new Set([...document.querySelectorAll('#parent-body details[data-parent-panel][open]')].map(e=>e.dataset.parentPanel));parentOpenGroups=new Set([...document.querySelectorAll('#parent-body details[data-parent-group][open]')].map(e=>e.dataset.parentGroup));}
 function organizeParentPanels(){
   const host=$('parent-body'),groups=[['tools','Create-a-Quiz'],['preferences','Preferences'],['backup','Protected family backup'],['advanced','Advanced single-climber backup'],['facts','Fact heatmap']];
   for(const [id,title] of groups){const card=[...host.children].find(e=>e.querySelector('h3')?.textContent.includes(title));if(!card)continue;const details=document.createElement('details');details.className='journey-detail';details.dataset.parentPanel=id;details.open=parentOpenPanels.has(id);const summary=document.createElement('summary');summary.textContent=title;card.before(details);details.append(summary,card);}
   const note=document.createElement('section');note.className='card';note.innerHTML='<h3>What the evidence means</h3><p><b>Companions:</b> permanent game rewards.<br><b>Independent:</b> a first attempt without an answer shown.<br><b>Remembered later:</b> recalled after a recorded gap. Historic saves keep their rewards; new evidence starts when this version is played.</p><button class="btn secondary small" onclick="downloadFullAdventure()">Download the full adventure for offline play</button><p id="offline-download-status" role="status">Optional: about 36 MB of art, plus the app. Your current realm downloads first.</p>';host.append(note);
+  // The page opens on the family note. Detail and housekeeping wait behind two headings.
+  const title=e=>(e.querySelector('h3')||e).textContent;
+  for(const [id,name,want] of [
+    ['learning','More about their learning',['Retention across days','Fact heatmap','Family progress','Needs attention','The Divided Kingdom','Division facts','Habit','What the evidence means']],
+    ['app','App, updates and device',['App updates','Willowbrook Camp','Device check','Advanced single-climber backup']]]){
+    const cards=[...host.children].filter(e=>want.some(w=>title(e).includes(w)));if(!cards.length)continue;
+    const group=document.createElement('details');group.className='journey-detail parent-group';group.dataset.parentGroup=id;group.open=parentOpenGroups.has(id);
+    const summary=document.createElement('summary');summary.textContent=name;group.append(summary,...cards);
+    if(id==='learning')(host.querySelector('.safe-card')||host.querySelector('.family-note')).after(group);else host.append(group);
+  }
 }
 async function downloadFullAdventure(){
   const status=$('offline-download-status');if(!('serviceWorker' in navigator)){if(status)status.textContent='This browser does not support offline downloads.';return;}

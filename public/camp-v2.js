@@ -216,13 +216,13 @@
       s.objects=s.objects.filter(i=>i.id!==o.id);s.inventory[o.type]=(s.inventory[o.type]||0)+1;message=`${catalog[o.type].name} is in your backpack`;
     }else if(cmd.kind==='unload'){
       if(!s.delivery||!o||o.type!=='depot'||o.id===s.construction?.objectId)return {ok:false,message:'Finish the depot and wait for a delivery.'};
-      s.delivery=false;s.wood+=4;s.stone+=2;
-      message='Pip delivered 4 wood and 2 stone!';
+      const load=depotLoad(s);s.delivery=false;s.wood+=load.wood;s.stone+=load.stone;
+      message=`Pip delivered ${load.wood} wood and ${load.stone} stone!`;
     }else if(cmd.kind==='mill-wheel'){
       if(!s.millEarned||!['cedar','tide'].includes(cmd.style))return {ok:false,message:'Restore Splitwheel Mill to earn this wheel.'};
       if(s.millStyle===cmd.style)return {ok:false,message:'That wheel is already turning.'};
       s.millStyle=cmd.style;
-      message='The second wheel is turning! Millie can now cut 8 planks per order.';
+      message='The second wheel is turning! Millie can now cut '+millPlanks(s)+' planks per order.';
     }else if(cmd.kind==='light-trail'){
       if(!s.lanternEarned||typeof cmd.site!=='string'||!Object.hasOwn(content.lanternSites,cmd.site))return {ok:false,message:'Help Sensei restore the courtyard first.'};
       if(s.lanternSite===cmd.site)return {ok:false,message:'Your lights are already here.'};
@@ -311,7 +311,7 @@
       const c=s.challenge;if(!c)return {ok:false,message:'Start a review activity first'};const q=c.questions[c.index],correct=Number(cmd.answer)===(c.kind==='mill'?q.b:q.a*q.b);
       if(String(cmd.answer).trim()===''||!Number.isFinite(Number(cmd.answer)))return {ok:false,message:'Enter an answer'};
       reviewEvent={...q,correct,firstTry:!c.retry,operation:c.kind==='mill'?'divide':'multiply',activity:c.kind,modeled:['bake','order'].includes(c.kind)&&q.a*q.b>0};if(!correct){c.retry=true;c.feedback=true;message='Let’s build the groups together. Try this one again.';}
-      else{c.index++;c.retry=false;c.feedback=false;message='That’s it!';if(c.index===c.questions.length){if(c.kind==='fish'){s.fish++;s.casts--;message='Fish caught! Trade it for gems or stone in town.';}else if(c.kind==='stone'){s.stone+=6;s.casts--;message='+6 river stones for your walls and cottage.';}else if(c.kind==='bake'){s.gems+=6;s.bakes=0;message='Fresh buns! Bram pays 6 gems.';}else if(c.kind==='mill'){const planks=s.millStyle?8:5;s.wood+=planks;s.mills=0;message='Fair shares! Millie gives you '+planks+' planks of wood.';}else if(c.kind==='order'){s.gems+=5;s.wood+=2;s.orders=Math.max(0,(s.orders??2)-1);message='Order packed! Mara pays 5 gems and 2 wood.';}else if(c.kind==='tree'){s.cleared.push(c.target);s.wood+=6;message='+6 wood. This tree is cleared.';}else{const z=content.zones.find(z=>z.id===c.target);s.land.push(c.target);const t=forest.find(t=>content.inZone(z,Math.floor(t.x),Math.floor(t.z))&&treePresent(s,t));if(t)s.cleared.push(treeKey(t));s.wood+=6;message=z.name+' is now buildable! +6 wood. Keep or clear its remaining trees.';}s.challenge=null;}}
+      else{c.index++;c.retry=false;c.feedback=false;message='That’s it!';if(c.index===c.questions.length){if(c.kind==='fish'){s.fish++;s.casts--;message='Fish caught! Trade it for gems or stone in town.';}else if(c.kind==='stone'){s.stone+=6;s.casts--;message='+6 river stones for your walls and cottage.';}else if(c.kind==='bake'){s.gems+=6;s.bakes=0;message='Fresh buns! Bram pays 6 gems.';}else if(c.kind==='mill'){const planks=millPlanks(s);s.wood+=planks;s.mills=0;message='Fair shares! Millie gives you '+planks+' planks of wood.';}else if(c.kind==='order'){s.gems+=5;s.wood+=2;s.orders=Math.max(0,(s.orders??2)-1);message='Order packed! Mara pays 5 gems and 2 wood.';}else if(c.kind==='tree'){s.cleared.push(c.target);s.wood+=6;message='+6 wood. This tree is cleared.';}else{const z=content.zones.find(z=>z.id===c.target);s.land.push(c.target);const t=forest.find(t=>content.inZone(z,Math.floor(t.x),Math.floor(t.z))&&treePresent(s,t));if(t)s.cleared.push(treeKey(t));s.wood+=6;message=z.name+' is now buildable! +6 wood. Keep or clear its remaining trees.';}s.challenge=null;}}
     }else return {ok:false,message:'Unknown camp action'};
     if(s.objects.length>MAX_OBJECTS)return {ok:false,message:'Store an object before adding more to this camp'};
     for(const g of goals)if(!s.projects.includes(g.id)&&g.progress(s)>=g.target){s.projects.push(g.id);s.gems+=g.reward;message+=` ${g.name} complete · +${g.reward} gems!`;}
@@ -357,6 +357,11 @@
     return {beds:counted.filter(p=>day-((save.beds||{})[p.key]??-1)>=1),daily:save.objects.filter(o=>catalog[o.type]?.daily&&((save.collected||{})[o.id]??-1)<day)};}
   function awardLearning(save,gems){if(!validSave(save))return save;const s=clone(migrateSave(save));s.gems+=Math.max(0,Math.floor(Number(gems)||0));if(s.depotStars)s.delivery=true;s.harvested=[];s.casts=3;s.orders=2;s.bakes=1;s.mills=1;s.wood+=2;if(s.mastered>=3)s.stone+=4;s.revision++;return s;}
 
+  /* Timber Yard's rafts double the wood at two stars; its stone barge doubles the stone at three.
+     Splitwheel's golden wheel cuts more planks once a second wheel is built. */
+  function depotLoad(s){return {wood:s.raft>=2?8:4,stone:s.raft>=3?4:2};}
+  function millPlanks(s){return s.millStyle?s.millGold?12:8:5;}
+  function syncValley(save,yard,mill){if(!validSave(save))return save;return {...save,raft:yard>=2?yard:0,millGold:mill>=3};}
   function syncDepot(save,stars){
     if(stars<2||!validSave(save))return save;
     const s=clone(save);
@@ -413,11 +418,11 @@
       host.querySelector('.cv2-hint').textContent=preview?(preview.brush?'Build brush · tap squares to place · drag to pan':'Tap ground to preview. Confirm when it fits.'):(s.visits||0)>3?'':mode==='explore'?'Tap to walk · drag to pan · pinch to zoom':'Tap an object to edit, or choose something to build';
       let html='';
       if(panel==='help')html=recoveryMarkup();
-      else if(s.challenge){const c=s.challenge,q=c.questions[c.index];html='<section class="cv2-card cv2-review" aria-label="Woodland review"><small>'+({fish:'FISHING',stone:'RIVER STONES',tree:'TREE CLEARING',land:'NEW LAND',order:'MARA’S ORDER',bake:'HONEYCRUST BAKERY',mill:'WILLOW WATERMILL'}[c.kind])+' · '+c.index+'/'+c.questions.length+' complete · No timer</small>'+(['order','bake','mill'].includes(c.kind)?jobPrompt(c.kind,q):'<h2>'+q.a+' × '+q.b+' = ?</h2>')+'<label for="camp-review-answer">Your answer</label><div class="cv2-review-entry"><input id="camp-review-answer" inputmode="numeric" autocomplete="off" maxlength="3" aria-label="Review answer"><button class="primary" data-action="answer-review">Check answer</button></div>'+ (c.feedback?'<p>Let’s see the groups. Your completed steps are safe.</p>'+root.MathVisuals.render(q.a,q.b):(c.kind==='order'?'<p>Mara pays 5 gems and 2 wood. Take the time you need.</p>':c.kind==='bake'?'<p>Bram pays 6 gems. Take the time you need.</p>':c.kind==='mill'?'<p>Millie gives '+(s.millStyle?8:5)+' wood. Take the time you need.</p>':'<p>Two review facts earn useful supplies. Take the time you need.</p>'))+'<button data-action="leave-review">Leave activity</button></section>';}
+      else if(s.challenge){const c=s.challenge,q=c.questions[c.index];html='<section class="cv2-card cv2-review" aria-label="Woodland review"><small>'+({fish:'FISHING',stone:'RIVER STONES',tree:'TREE CLEARING',land:'NEW LAND',order:'MARA’S ORDER',bake:'HONEYCRUST BAKERY',mill:'WILLOW WATERMILL'}[c.kind])+' · '+c.index+'/'+c.questions.length+' complete · No timer</small>'+(['order','bake','mill'].includes(c.kind)?jobPrompt(c.kind,q):'<h2>'+q.a+' × '+q.b+' = ?</h2>')+'<label for="camp-review-answer">Your answer</label><div class="cv2-review-entry"><input id="camp-review-answer" inputmode="numeric" autocomplete="off" maxlength="3" aria-label="Review answer"><button class="primary" data-action="answer-review">Check answer</button></div>'+ (c.feedback?'<p>Let’s see the groups. Your completed steps are safe.</p>'+root.MathVisuals.render(q.a,q.b):(c.kind==='order'?'<p>Mara pays 5 gems and 2 wood. Take the time you need.</p>':c.kind==='bake'?'<p>Bram pays 6 gems. Take the time you need.</p>':c.kind==='mill'?'<p>Millie gives '+(millPlanks(s))+' wood. Take the time you need.</p>':'<p>Two review facts earn useful supplies. Take the time you need.</p>'))+'<button data-action="leave-review">Leave activity</button></section>';}
       else if(panel==='lanterns')html=lanternPanel();
       else if(panel==='depot')html=`<section class="cv2-card cv2-tray"><div class="cv2-tray-title"><div><small>HIGH PASS · ${s.depotStars===3?'GOLDEN ROOF':'SUPPLY ROUTE'}</small><h2>Pip’s deliveries</h2></div><button data-action="close" aria-label="Close depot">×</button></div>
         <p>${s.delivery?'A sled has arrived from the pass!':'Finish a learning adventure or a patrol to bring another sled.'} Room for one delivery at a time.</p>
-        <div class="cv2-actions">${s.delivery?'<button class="primary" data-action="unload">Unload 4 wood + 2 stone</button>':''}${options.onPass?'<button data-action="pass">Visit High Pass ↑</button>':''}</div></section>`;
+        <div class="cv2-actions">${s.delivery?'<button class="primary" data-action="unload">Unload '+depotLoad(s).wood+' wood + '+depotLoad(s).stone+' stone</button>':''}${options.onPass?'<button data-action="pass">Visit High Pass ↑</button>':''}</div></section>`;
       else if(panel==='land')html=guide.land(s,content);
       else if(panel==='upgrades')html=guide.upgrades(s,catalog,thumb,unlockReason,options.goalMarkup?.()||'');
       else if(panel==='welcome')html=options.request?.first?firstWelcome():guide.welcome(s);
@@ -523,9 +528,9 @@
       if(id==='bakery')body=`<p>Warm bread, honey buns, and one baking order each learning adventure.</p><div class="cv2-object-list"><button data-job="bake" ${(s.bakes??1)>0?'':'disabled'}>Bake today’s trays<small>${(s.bakes??1)>0?'Bram pays 6 gems':'Bram bakes again after your next learning adventure'}</small></button></div>`;
       else if(id==='mill'){
         const wheel=(style,title)=>`<button data-wheel="${style}" aria-pressed="${s.millStyle===style}" ${s.millStyle===style?'disabled':''}>${s.millStyle===style?'✓ ':''}${title}</button>`;
-        body=(s.millEarned?`<p>${s.millStyle?'Two working wheels · 8 wood per order':'Your Splitwheel blueprint! Build a second wheel for free. Earn 8 wood per order instead of 5.'}</p>
+        body=(s.millEarned?`<p>${s.millStyle?'Two working wheels · '+millPlanks(s)+' wood per order':'Your Splitwheel blueprint! Build a second wheel for free. Earn 8 wood per order instead of 5.'}</p>
           <div class="cv2-wheel">${wheel('cedar','Sunset cedar')}${wheel('tide','River blue')}</div>`:'<p>The wheel saws logs into planks, shared out fairly.</p>')+
-          `<div class="cv2-object-list"><button data-job="mill" ${(s.mills??1)>0?'':'disabled'}>Share out the logs<small>${(s.mills??1)>0?'Millie gives '+(s.millStyle?8:5)+' wood':'Return after a learning adventure'}</small></button>
+          `<div class="cv2-object-list"><button data-job="mill" ${(s.mills??1)>0?'':'disabled'}>Share out the logs<small>${(s.mills??1)>0?'Millie gives '+millPlanks(s)+' wood':'Return after a learning adventure'}</small></button>
           ${options.onRiver?`<button data-action="river-quest">The Divided Kingdom ↑<small>${options.riverBank==='pear'?'Flag at Pearmain Bank':options.riverBank==='slate'?'Flag at Slate Bank':s.millStyle?'Try another shipment':'Follow the river'}</small></button>`:''}</div>`;
       }
       else if(id==='library')body=libraryMarkup();
@@ -792,6 +797,6 @@ const targets=catalog[o.type].layer==='surface'?[{x:o.x,y:o.y}]:entrances(o);con
     return {openDepot,openMill,openBeacon,openLanterns,openGrove(){if(disposed||s.challenge)return;groveView=true;if(scene)visitLocation('sanctuary',true);},openGoal(type){if(disposed||!root.CampGoals?.valid(catalog,type))return;const g=root.CampGoals.view(catalog,s,type);if(g.placed){selected=g.placed.id;panel=null;frameObject(g.placed);ui();}else if(g.ready&&!s.construction){choose(type,g.predecessor?.id||null,!!g.predecessor);}else{panel=g.remaining||s.construction?'journal':'goal-supplies';preview=null;selected=null;ui();tell(s.construction?'Finish your current construction first.':g.remaining?'Complete '+g.remaining+' more Realm Challenges for this blueprint.':'Gather fallen wood, earn gems in learning adventures, or collect river stones.');}},dispose(){if(disposed)return;persistView();disposed=true;clearTimeout(loadTimer);abort.abort();cancelAnimationFrame(raf);try{scene?.dispose();}catch{};scene=null;host.classList.remove('cv2-three','cv2-no-webgl');host.innerHTML='';}};
     }catch(error){disposed=true;clearTimeout(loadTimer);abort.abort();cancelAnimationFrame(raf);try{scene?.dispose();}catch{}throw error;}
   }
-  root.CampV2={syncDepot,fitOrder,orderSpot,orderRows,rehome,reframeCamera,content,buildable,unlockReason,syncProgress,grantKits,autoPlace,patterns,mathable,request,requestMet,ready,bedYield,world,catalog,COLS,ROWS,sources,fresh,freshExpedition,validSave,migrateSave,footprint,placementReason,route,command,awardLearning,mount};
+  root.CampV2={syncValley,depotLoad,millPlanks,syncDepot,fitOrder,orderSpot,orderRows,rehome,reframeCamera,content,buildable,unlockReason,syncProgress,grantKits,autoPlace,patterns,mathable,request,requestMet,ready,bedYield,world,catalog,COLS,ROWS,sources,fresh,freshExpedition,validSave,migrateSave,footprint,placementReason,route,command,awardLearning,mount};
   if(typeof module!=='undefined'&&module.exports)module.exports=root.CampV2;
 })(typeof window!=='undefined'?window:globalThis);

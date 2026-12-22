@@ -84,6 +84,32 @@ The painted map stays the default; switching off returns it instantly.
   sit below the map buttons, and Mount Twelve's peak is whole. Zoom in and out:
   the top margin grows and shrinks with the map. Eight Ice Caves (once unlocked)
   sits in the foot of its mountain.
+- **Safe progress (0.58):** set `FAMILY_SYNC=on` for deploy previews only (they use separate
+  storage). On device one: Parents → Share between devices. On device two: I have a family
+  code, then match the same child. Play on both in airplane mode, reconnect both, and open the
+  map: gems and facts from both appear once. Build in Willowbrook on both: one layout stands
+  and the other device's pieces are in the backpack. Try a wrong code. Delete the online copy:
+  both devices keep their climbers. With sharing off, Parents offers only a backup file.
+- **Division in the realms (0.61):** with High Pass's first star, play a ×6 Fact Trail round:
+  the last two questions are division. Miss one: the trail count does not change and the note
+  says the star does not depend on it. Before High Pass, the round has no division.
+- **Division in Parents (0.60):** miss 24 ÷ 4 once and answer 24 ÷ 6 correctly. Parents → More
+  about their learning: the first shows "!", the second a tick. Tap both. Check that the marks
+  are readable on the smallest phone and with VoiceOver.
+- **Practice loads (0.59):** earn High Pass's second star. Timber Yard stays closed and Pip
+  offers a practice sled. Miss one question on purpose: check the pictures and fact family,
+  and that it returns with pictures. Leave halfway and come back. Do one good load, change the
+  date to tomorrow and do another: the trail opens. A save with Timber Yard already open keeps
+  it. Watch whether a child finds eight questions too long.
+- **One brain, early pass, first valley (0.55 to 0.57):** with facts due, the main button
+  says "Warm up" even after every realm is restored; Mount Twelve comes before the Divided
+  Kingdom. Answer a High Pass question alone, come back the next day: it is in the warm-up.
+  Restore ×10, ×2 and ×5: "A light on the mountain" appears, "Not today" returns to the
+  realms, and High Pass asks only ×2, ×5 and ×10 facts. Restore ×3: "Trio sent a delivery".
+  After ×4 and High Pass practice, Timber Yard opens. At Splitwheel, choose the wrong question once and read the
+  explanation aloud. In Willowbrook, unload the depot (8 wood after Timber Yard's second
+  star). Parents opens on "This week". On a save that finished the old valley, both new
+  stops show two stars.
 - **Built, not typed (0.53):** create a new explorer: the first button is "Plant my first
   garden". In Willowbrook, plant two rows of 3, count 6, see "2 × 3 = 6", then "Meet Poof"
   opens the ×0 lesson. On a profile with a realm restored: Today at camp shows the

@@ -1,7 +1,9 @@
 [build]
   publish = "public"
+  functions = "netlify/functions"
 
-# No build command — Times Quest is a static PWA with no dependencies.
+# No build command: the game itself is static files. The only server code is family sharing,
+# which answers "not available" until FAMILY_SYNC=on is set for the site (see CLOUD-BACKUP.md).
 
 # The service worker must never be cached by the browser or CDN.
 # If it is, installed devices keep serving an old sw.js and never

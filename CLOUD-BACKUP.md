@@ -49,7 +49,37 @@ or the cloud provider's account protections.
 - A wrong passphrase, damaged file, unsupported version, failed migration, or
   cancelled warning leaves local progress unchanged.
 
-This is intentional whole-family replacement, not automatic sync or merge.
+This is intentional whole-family replacement. When family sharing is on, a restore also
+replaces those climbers on the other shared devices.
+
+## Family sharing (0.58): built, switched off
+
+Sharing keeps the same climbers on several devices. It needs no account, email or password.
+The server answers "not available" until `FAMILY_SYNC=on` is set for the Netlify site.
+**Work through the gates below before setting it for the live site.** Encryption reduces what
+is exposed. It does not by itself settle which children's privacy rules apply; that needs
+legal advice.
+
+| Question | Answer |
+|---|---|
+| What is stored online | One encrypted copy per family: nicknames, picture choices, answers, realms, rewards, settings and camps |
+| Who can read it | Any device with the family code. The key is made from the code on the device and never sent |
+| What the server sees | A one-way token made from the code, the encrypted bytes, their size, the save time, and whatever Netlify itself records about a request, such as an IP address |
+| The code | 95 random bits plus a check character. It is kept on each sharing device so matching is automatic |
+| If the code is lost | Any device still sharing can show it. Otherwise the online copy cannot be opened by anyone |
+| Ending it | "Delete the online copy" removes it at once and works even with sharing switched off. Copies unchanged for 400 days are deleted monthly |
+| What does not travel | Camp postcards, the Summit Tester profile, and backup files |
+
+Encryption is AES-256-GCM with a fresh IV each time; keys come from HKDF-SHA-256. Anyone who
+has the code can change or delete the family's progress, and one device cannot be shut out
+without deleting the copy and starting again with a new code.
+
+**Status of the gates.** Built: opt-in by a parent (4, 5), encryption, separation of families
+and rate limits (6), export and deletion with a retention period (7), and the merge rules (8).
+One rule differs from the plan: when both devices changed a camp, the newest layout stands and
+missing pieces go to the backpack, instead of asking. **Not done:** legal review (1), processor
+agreements (2), a published privacy notice (3), the consenting-family pilot (9), and a test
+against Netlify's live storage.
 
 ## Hosted parent accounts: activation gates
 

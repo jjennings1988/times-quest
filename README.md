@@ -133,6 +133,96 @@ See [the opening slice and verification guide](OPENING-EXPEDITION.md),
 [the prior learning upgrade checklist](LEARNING-UPGRADE-CHECKLIST.md).
 Tests now include test/opening.js for the complete first expedition.
 
+## Safe progress — 0.58 beta (built, switched off)
+
+- **Family sharing:** the same climbers on several devices, joined with a family code. It lives
+  only in Parents → Keep progress safe. It stays hidden until `FAMILY_SYNC=on` is set in
+  Netlify; read CLOUD-BACKUP.md first.
+- **Merging:** public/family-merge.js compares both devices with the last version they shared
+  and adds what each did. Learning, gems and purchases all count. The newest camp layout
+  stands, and anything built only on the other device goes to the backpack.
+- **Matching:** public/family-sync.js encrypts, sends and recovers from lost or overwritten
+  uploads. It changes a device only on the map or title screen, never during play.
+- **Server:** netlify/functions/family-sync.mjs stores one sealed copy per family. The rules
+  are in netlify/lib/family-store.mjs. `node tools/dev-server.js` runs the same rules in
+  memory; use localhost and 127.0.0.1 as two pretend devices.
+- **Backup reminder:** after three days of play without a backup, or six since the last one,
+  Parents says so and its button gets a small dot. Children see no words about it.
+- Tests: test/family-merge.js, test/family-sync.js.
+
+## Division in the realms — 0.61 beta (testing)
+
+- **Turnarounds:** after High Pass's first star, a realm's known facts come back as division
+  ("Turn it around. What times 6 makes 42?"). Two at the end of each Fact Trail round, two of
+  the questions in Practice, three in Mixed Mayhem.
+- Missed and due division facts come first (public/turnaround.js). Only multiplication the
+  child already knows is used.
+- They never count toward any star or check a trail fact, and never appear in lessons, Realm
+  Challenges or guardian encounters. A miss updates division memory only.
+- Tests: test/turnaround.js.
+
+## Division in Parents — 0.60 beta (testing)
+
+- **Division facts:** Parents → More about their learning shows ÷2 to ÷12 as a grid, with a
+  mark as well as a colour. Tap a square for its record, next review and fact family.
+- A star means right after a gap of two weeks or more. A miss in the last three tries shows "!".
+  The rules are `DivisionMemory.level`; the grid only reads `state.division`.
+- Tests: test/division-grid.js.
+
+## Practice loads and readiness — 0.59 beta (testing)
+
+- **Practice loads:** after two stars at a stop, the keeper offers a load of eight quick
+  division questions: one that leans on a multiplication fact, then seven typed alone. Facts
+  come from restored realms, with missed and due facts first.
+- **Opening the next stop:** two loads or more, on two different days, with 8 of the last 10
+  right first time. `RiverQuest.current` uses it; the numbers are `NEED` in
+  public/practice-loads.js. A trail that was already open stays open.
+- **When it is hard:** a missed fact is shown in equal groups with its whole fact family,
+  comes back with pictures in the same load, and is asked alone in the next. After a hard
+  load the next starts with pictures. After two loads in a day the keeper suggests a rest.
+  Nothing else in the game waits for it.
+- **Kept in** `state.river.loads`, merged across shared devices. The first two loads a day
+  pay 4 gems. Parents shows progress for each stop.
+- Tests: test/practice-loads.js.
+
+## The first valley — 0.57 beta (testing)
+
+- **Timber Yard** (Bo) asks "how many groups?" and **Splitwheel Mill** (Millie) asks both
+  questions and has the child decide which one a story is asking. Both are three-star stops
+  like High Pass: learn, restore, then two runs on different days.
+- **One engine:** public/worksite.js runs any stop from a list of steps (deal, pack, spot,
+  proof, which, solve). Screens: worksite-ui.js. Scenes, keepers and supplies:
+  worksite-art.js. High Pass keeps its own rules.
+- **Camp rewards:** yard 2 stars doubles depot wood (8), 3 stars doubles stone (4). Mill
+  2 stars earns the second wheel; 3 stars gives it a golden rim and 12 planks per order.
+- **Older saves:** a stop finished under the earlier rules starts at two stars.
+- Tests: test/worksite.js, test/river-quest.js.
+
+## The pass opens early — 0.56 beta (testing)
+
+- High Pass opens once Ten City, Double River and High-Five Harbor are restored, through a
+  "High Pass" door on the map, the realm list, and a once-a-day offer on the main button.
+- Every question uses a fact from a restored realm. The list is updated only between
+  deliveries, never while a load is on the table (`pass.known`).
+- After the first star, each later realm sends one delivery of three loads that divide by
+  its number (`pass.done`), for 5 gems.
+- Timber Yard and Splitwheel wait for Triple Jungle and Squarestone Valley.
+- Tests: test/early-pass.js.
+
+## One brain — 0.55 beta (testing)
+
+- **Division memory:** public/division-memory.js schedules each division fact on the same
+  1 to 60 day gaps as multiplication, stored as `state.division`. 24 ÷ 3 and 24 ÷ 8 are
+  separate. Only answers typed without help are scheduled. Missing a division question no
+  longer marks the multiplication fact as forgotten.
+- **Warm-ups mix both.** When both are due, a warm-up has at least one of each.
+- **The main button** puts due facts first, then today's building, then the adventure.
+  Mount Twelve comes before the Divided Kingdom ("Not today" skips it), and third stars in
+  the valley are offered on days they can move forward.
+- **Grown-ups:** the page opens on three plain sentences and two questions for dinner
+  (public/family-note.js). Detail and housekeeping are folded into two sections.
+- Tests: test/one-brain.js.
+
 ## Built, not typed — 0.53 beta (testing)
 
 - **Guardian orders:** today's guardian request is now an exact garden bed, such as

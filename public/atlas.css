@@ -81,6 +81,7 @@
 .charted .cl-realm.s4 .atlas-district{stroke-linejoin:round}
 .charted .cl-realm.s0 .atlas-district{opacity:.76}
 #screen-map.atlas-open .map-topbar{background:linear-gradient(110deg,#204c42,#102f2e);color:#fff1c9;border-bottom:2px solid #caa464}
+.atlas-open #journey-map-controls .pass-door{background:#1f4953;color:#fff1cf;border-color:#ffce68}
 .atlas-open #journey-map-controls{gap:3px;right:max(7px,var(--safe-right))}
 .atlas-open #journey-map-controls button,.atlas-open #journey-map-controls summary{border-radius:12px;border-color:#c2a26c;color:#352818}
 .atlas-open .today-strip{background:#173a35ef;border-color:#f5d38788;box-shadow:0 2px 5px #412c2466}
