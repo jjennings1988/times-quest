@@ -22,6 +22,7 @@
     keepsake12:{name:"Tock's Palm Planter",w:1,h:1,layer:'solid',price:0,wood:0,realm:12,kitOnly:true,action:'Admire'},
     keepsake8:{name:"Glacier's Crystal Cluster",w:1,h:1,layer:'solid',price:0,wood:0,realm:8,kitOnly:true,action:'Admire'},
     keepsake7:{name:"Tempest's Storm Chime",w:1,h:1,layer:'solid',price:0,wood:0,realm:7,kitOnly:true,action:'Admire'},
+    depot:{name:'High Pass Supply Depot',w:2,h:2,layer:'solid',price:0,wood:0,kitOnly:true,rotate:true,action:'Check deliveries'},
     tent:{name:'Pup Tent',w:2,h:2,layer:'solid',price:30,wood:4,art:'camp-shelter-t2.png',next:'trailtent',action:'Rest'},
     trailtent:{name:'Cozy Pup Tent',w:2,h:2,layer:'solid',price:12,wood:2,need:1,next:'canvas',action:'Rest with buddy',benefit:'A timber doorstep, rolled bedding and a glowing porch lantern. Sit outside with your dog.'},
     canvas:{name:'Canvas Tent',w:2,h:2,layer:'solid',price:45,wood:5,need:3,art:'camp-shelter-t3.png',next:'cabin',action:'Rest'},

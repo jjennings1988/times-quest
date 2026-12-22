@@ -12,16 +12,71 @@ assert.equal(Q.level(s),0);
 assert.deepEqual(Q.normalize({v:1,solved:5,bank:'bad',work:{step:3,piles:[6,6,6,6]}}),s);
 Q.begin(s,2);
 assert.equal(s.work,null);
-Q.begin(s,0);
-for(let i=0;i<3;i++)Q.move(s,0);
-Q.move(s,'balance');
-s=reload(s);
-assert.deepEqual(s.work.piles,[2,1,0]);
+const H=require('../public/high-pass');
+let day='2026-09-09';
+const action=id=>Q.passAction(s,id,day);
+s=reload({...s,work:{step:0,piles:[2,1,0]}});
+assert.deepEqual(s.pass.piles,[2,1,0]);
 assert.equal(Q.check(s,6),false);
-assert.equal(Q.normalize({...s,work:{step:0,piles:[8,8,8]}}).work,null);
-Q.move(s,'clear');
+assert.equal(action('answer6'),undefined);
+assert.equal(Q.normalize({v:1,work:{step:0,piles:[8,8,8]}}).pass.piles,undefined);
+action('reset');
+function shipment(){
+  let p=H.task(s.pass);
+  if(p.kind==='solve'){
+    action('key'+p.each);
+    return action('check');
+  }
+  while(p.left){
+    action('round');
+    s=reload(s);
+    p=H.task(s.pass);
+  }
+  while(!p.equal){
+    action('pile'+p.piles.indexOf(Math.max(...p.piles)));
+    action('pile'+p.piles.indexOf(Math.min(...p.piles)));
+    s=reload(s);
+    p=H.task(s.pass);
+  }
+  assert.equal(action('answer99'),'help');
+  assert.equal(action('retry'),'retry');
+  return action('answer'+p.each);
+}
+Q.begin(s,0,day);
+for(let i=0;i<17;i++){
+  assert.equal(Q.current(s),i<14?0:1);
+  if(i===14)Q.begin(s,0,day);
+  assert.equal(s.pass.step,i);
+  if(i===4||i===15){
+    const t=H.task(s.pass);
+    action('key0');assert.equal(action('check'),'help');
+    s=reload(s);
+    assert.equal(action('key'+t.each),undefined);
+    action('retry');
+    assert.notEqual(H.task(s.pass).each,t.each);
+    assert.equal(s.pass.step,i);
+  }
+  assert.equal(shipment(),({5:'learn',13:'restore',16:'rest'})[i]||'win');
+  s=reload(s);
+  assert.equal(H.stars(s.pass),i<5?0:i<13?1:2);
+}
+assert(H.waiting(s.pass,day));
+Q.begin(s,0,day);
+assert.equal(s.pass.practice,0);
+shipment();shipment();assert.equal(shipment(),'trip');
+assert.equal(s.pass.step,17);
+day='2026-09-10';
+Q.begin(s,0,day);
+shipment();shipment();assert.equal(shipment(),'master');
+assert.equal(H.stars(reload(s).pass),3);
+assert.equal(s.solved,1);
+assert.equal(s.rounds[0],2);
+const legacy=reload({v:1,solved:4,bank:'slate',rounds:[3,2,1]});
+assert.equal(legacy.bank,'slate');
+assert.equal(H.stars(legacy.pass),0);
+assert.equal(Q.current(legacy),2);
 for(let round=0;round<5;round++){
-  for(const step of [0,1,2,3]){
+  for(const step of [1,2,3]){
     const site=Math.min(step,2);
     Q.begin(s,site);
     const p=Q.task(s);
@@ -50,22 +105,22 @@ for(let round=0;round<5;round++){
     s=reload(s);
   }
 }
-assert.deepEqual(s.rounds,[5,5,5]);
+assert.deepEqual(s.rounds,[2,5,5]);
 assert.equal(reload({...s,bank:'slate'}).bank,'slate');
 assert.equal(reload({...s,bank:'other'}).bank,null);
 // Switching between sites and coming back tomorrow preserves each arrangement.
 const detour=reload({...s,bank:'pear'});
 Q.begin(detour,1);Q.move(detour,'pack');
 const logs=detour.work.piles.slice();
-Q.begin(detour,0);Q.move(detour,'deal');
-const bread=detour.work.piles.slice();
+Q.begin(detour,0,day);
+Q.passAction(detour,'model',day);
 Q.begin(detour,2);Q.move(detour,'deal');
 const loaded=reload(detour);
 assert.equal(loaded.bank,'pear');
 Q.begin(loaded,1);
 assert.deepEqual(loaded.work.piles,logs);
-Q.begin(loaded,0);
-assert.deepEqual(loaded.work.piles,bread);
+Q.begin(loaded,0,day);
+assert(loaded.pass.help);
 assert.deepEqual(loaded.paused[2].piles,detour.work.piles);
 assert.deepEqual(reload({...s,paused:{0:{step:2,piles:[]},5:detour.work}}).paused,{});
 // An incomplete bundle is a grouping problem, never an uneven sharing problem.
@@ -81,6 +136,28 @@ for(let r=0;r<4;r++){
   assert.equal(Q.sum(trip.work.piles),p.each);
 }
 let c=camp.syncProgress(camp.fresh(),13);
+assert.equal(camp.syncDepot(c,1).inventory.depot,undefined);
+let d=camp.syncDepot(camp.syncDepot(c,2),2);
+assert.equal(d.inventory.depot,1);
+const buildDepot={kind:'place',type:'depot',x:0,y:0};
+assert(!camp.command(c,buildDepot).ok);
+const placed=camp.command(d,buildDepot);
+assert(placed.ok,placed.message);
+const id=placed.save.construction.objectId;
+const unload={kind:'unload',id};
+assert(!camp.command(placed.save,unload).ok);
+d=camp.command(placed.save,{kind:'finish-build'}).save;
+assert.equal(camp.syncDepot(d,3).inventory.depot,0);
+assert(!camp.command(d,{...buildDepot,x:2}).ok);
+d=camp.command(d,unload).save;
+assert.equal(d.wood,c.wood+4);
+assert.equal(d.stone,c.stone+2);
+assert(!camp.command(camp.syncDepot(d,3),unload).ok);
+d=camp.command(d,{kind:'store',id}).save;
+d=camp.syncDepot(d,3);
+assert.equal(d.inventory.depot,1);
+assert.equal(d.delivery,false);
+assert.equal(camp.awardLearning(d,0).delivery,true);
 const build={kind:'mill-wheel',style:'tide'};
 assert(!camp.command(c,build).ok);
 c.millEarned=true;
@@ -108,5 +185,5 @@ assert.equal(ChartWorld.NODES.length,14);
 assert.equal(ChartWorld.TOP,400);
 assert(river.crossings.length>0);
 const sw=fs.readFileSync('public/sw.js','utf8');
-for(const name of ['river-chart.js','river-quest.js','river-art.js','river-ui.js','river.css'])assert(sw.includes('./'+name));
+for(const name of ['river-chart.js','river-quest.js','river-art.js','river-ui.js','river.css','high-pass.js','high-pass-ui.js','high-pass-art.js','high-pass.css'])assert(sw.includes('./'+name));
 console.log('River quest, replay, saves, valley and twin mill passed');

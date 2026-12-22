@@ -19,7 +19,7 @@ async function main(){
   const save=Camp.fresh(),before=JSON.stringify(save),all=Goals.groups(Camp.catalog).flatMap(g=>g.ids);
   const buildable=Object.keys(Camp.catalog).filter(id=>!Camp.catalog[id].kitOnly);
   check('every buildable blueprint appears once; earned keepsakes stay out of the goal picker',new Set(all).size===buildable.length&&all.length===new Set(all).size&&all.every(id=>!Camp.catalog[id].kitOnly));
-  check('thirteen realm keepsakes exist, one per family, and cannot be bought',Object.values(Camp.catalog).filter(d=>d.kitOnly).map(d=>d.realm).sort((a,b)=>a-b).join()===[0,1,2,3,4,5,6,7,8,9,10,11,12].join()&&Camp.unlockReason(Camp.fresh(),'keepsake4').includes('Restore'));
+  check('thirteen realm keepsakes exist, one per family, and cannot be bought',Object.values(Camp.catalog).filter(d=>d.kitOnly&&d.realm!==undefined).map(d=>d.realm).sort((a,b)=>a-b).join()===[0,1,2,3,4,5,6,7,8,9,10,11,12].join()&&Camp.unlockReason(Camp.fresh(),'keepsake4').includes('Restore'));
   check('legacy goal has a safe default',Goals.normalize(Camp.catalog,'woodland-gate')==='gate'&&!Goals.valid(Camp.catalog,'__proto__'));
   for(const type of Object.keys(Camp.catalog)){const g=Goals.view(Camp.catalog,save,type);check(`${type}: exact missing resources`,g.resources.every(r=>r.missing===Math.max(0,r.need-r.have)));}
   let g=Goals.view(Camp.catalog,save,'tent');check('placed home is not described as backpack stock',!!g.placed&&!g.kit);

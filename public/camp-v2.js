@@ -168,7 +168,7 @@
     {id:'shelter',name:'Room to grow',text:'Upgrade your shelter to a Cabin Tent.',target:1,progress:s=>s.objects.some(o=>o.type==='cabin')?1:0,reward:25}
   ];
   function buildable(s,x,y){return inside(x,y)||content.zones.some(z=>z.need===0&&content.inZone(z,x,y))||(s.land||[]).some(id=>{const z=content.zones.find(z=>z.id===id);return z&&content.inZone(z,x,y);});}
-  function unlockReason(s,type){const d=catalog[type];if(d?.kitOnly&&!((s.inventory?.[type]||0)>0))return 'Restore this realm to earn its keepsake';return (s.mastered||0)<(d?.need||0)?'Complete '+d.need+' Realm Challenges to unlock this blueprint':'';}
+  function unlockReason(s,type){const d=catalog[type];if(type==='depot'&&!s.inventory.depot)return 'Earn two stars at High Pass';if(d?.kitOnly&&!((s.inventory?.[type]||0)>0))return 'Restore this realm to earn its keepsake';return (s.mastered||0)<(d?.need||0)?'Complete '+d.need+' Realm Challenges to unlock this blueprint':'';}
   function syncProgress(save,mastered,tester=false){let s=migrateSave(save);if(!s)return save;s=clone(s);s.mastered=Math.max(s.mastered,Math.min(13,Math.max(0,Math.floor(mastered||0))));s=grantKits(s);for(const z of content.zones)if(z.need===0&&!s.land.includes(z.id))s.land.push(z.id);if(tester&&s.qaProvision!==2){s=provision(s);s.qaProvision=2;}if(tester)for(const z of content.zones)if(!s.land.includes(z.id))s.land.push(z.id);return s;}
   /* Each restored family's signature build arrives once as a ready-to-place kit (retroactive for earlier milestones). */
   function grantKits(save){const s=save,given=s.kitsGranted||(s.kitsGranted=[]);s.arrivals=s.arrivals||[];
@@ -181,7 +181,7 @@
     const spots=content.trophySpots,order=[...spots.slice(preferred),...spots.slice(0,preferred)];
     for(const [x,y] of order){const r=command(save,{kind:'place',type,x,y});if(r.ok){const s=r.save;s.arrivals=[...(s.arrivals||[]),{kind:'keepsake',type,x,y}].slice(-60);return {save:s,placed:{x,y}};}}
     const s=clone(save);s.arrivals=[...(s.arrivals||[]),{kind:'keepsake',type}].slice(-60);return {save:s,placed:null};}
-  function provision(save){const s=clone(save);s.mastered=13;s.gems=Math.max(s.gems,99999);s.wood=Math.max(s.wood,9999);s.stone=Math.max(s.stone,9999);s.fish=Math.max(s.fish,99);s.casts=3;s.tools=['rod'];s.land=content.zones.map(z=>z.id);for(const [k,d] of Object.entries(catalog))s.inventory[k]=Math.max(s.inventory[k]||0,d.w*d.h===1?200:5);return s;}
+  function provision(save){const s=clone(save);s.mastered=13;s.gems=Math.max(s.gems,99999);s.wood=Math.max(s.wood,9999);s.stone=Math.max(s.stone,9999);s.fish=Math.max(s.fish,99);s.casts=3;s.tools=['rod'];s.land=content.zones.map(z=>z.id);for(const [k,d] of Object.entries(catalog))if(k!=='depot')s.inventory[k]=Math.max(s.inventory[k]||0,d.w*d.h===1?200:5);return s;}
   function command(save,cmd,context={}){
     if(!validSave(save))return {ok:false,message:'This camp needs recovery. Open Camp help; your save has been kept.'};
     if(cmd.revision!==undefined&&cmd.revision!==save.revision)return {ok:false,message:'The camp changed. Please select the item again.'};
@@ -214,6 +214,10 @@
       if(s.order&&o.type==='plot'&&overlaps({...s.order,w:s.order.cols,h:s.order.rows},{...o,w:1,h:1}))return {ok:false,message:'Finish counting this order before storing its plots.'};
       if(s.construction?.objectId===o.id)s.construction=null;
       s.objects=s.objects.filter(i=>i.id!==o.id);s.inventory[o.type]=(s.inventory[o.type]||0)+1;message=`${catalog[o.type].name} is in your backpack`;
+    }else if(cmd.kind==='unload'){
+      if(!s.delivery||!o||o.type!=='depot'||o.id===s.construction?.objectId)return {ok:false,message:'Finish the depot and wait for a delivery.'};
+      s.delivery=false;s.wood+=4;s.stone+=2;
+      message='Pip delivered 4 wood and 2 stone!';
     }else if(cmd.kind==='mill-wheel'){
       if(!s.millEarned||!['cedar','tide'].includes(cmd.style))return {ok:false,message:'Restore Splitwheel Mill to earn this wheel.'};
       if(s.millStyle===cmd.style)return {ok:false,message:'That wheel is already turning.'};
@@ -351,8 +355,16 @@
   const bedYield=p=>Math.max(2,Math.round(p.count/4));
   function ready(save,day){const counted=patterns(save).filter(p=>p.type==='plot'&&(save.solved||[]).includes(p.key));
     return {beds:counted.filter(p=>day-((save.beds||{})[p.key]??-1)>=1),daily:save.objects.filter(o=>catalog[o.type]?.daily&&((save.collected||{})[o.id]??-1)<day)};}
-  function awardLearning(save,gems){if(!validSave(save))return save;const s=clone(migrateSave(save));s.gems+=Math.max(0,Math.floor(Number(gems)||0));s.harvested=[];s.casts=3;s.orders=2;s.bakes=1;s.mills=1;s.wood+=2;if(s.mastered>=3)s.stone+=4;s.revision++;return s;}
+  function awardLearning(save,gems){if(!validSave(save))return save;const s=clone(migrateSave(save));s.gems+=Math.max(0,Math.floor(Number(gems)||0));if(s.depotStars)s.delivery=true;s.harvested=[];s.casts=3;s.orders=2;s.bakes=1;s.mills=1;s.wood+=2;if(s.mastered>=3)s.stone+=4;s.revision++;return s;}
 
+  function syncDepot(save,stars){
+    if(stars<2||!validSave(save))return save;
+    const s=clone(save);
+    if(!s.objects.some(o=>o.type==='depot'))s.inventory.depot=1;
+    if(!s.depotStars)s.delivery=true;
+    s.depotStars=stars;
+    return s;
+  }
   function mount(host,options){
     const {getSave,setSave,profileId,avatar,onExit,onPractice}=options;
     let paused=true,recovery=null,loadTimer=0;
@@ -403,6 +415,9 @@
       if(panel==='help')html=recoveryMarkup();
       else if(s.challenge){const c=s.challenge,q=c.questions[c.index];html='<section class="cv2-card cv2-review" aria-label="Woodland review"><small>'+({fish:'FISHING',stone:'RIVER STONES',tree:'TREE CLEARING',land:'NEW LAND',order:'MARA’S ORDER',bake:'HONEYCRUST BAKERY',mill:'WILLOW WATERMILL'}[c.kind])+' · '+c.index+'/'+c.questions.length+' complete · No timer</small>'+(['order','bake','mill'].includes(c.kind)?jobPrompt(c.kind,q):'<h2>'+q.a+' × '+q.b+' = ?</h2>')+'<label for="camp-review-answer">Your answer</label><div class="cv2-review-entry"><input id="camp-review-answer" inputmode="numeric" autocomplete="off" maxlength="3" aria-label="Review answer"><button class="primary" data-action="answer-review">Check answer</button></div>'+ (c.feedback?'<p>Let’s see the groups. Your completed steps are safe.</p>'+root.MathVisuals.render(q.a,q.b):(c.kind==='order'?'<p>Mara pays 5 gems and 2 wood. Take the time you need.</p>':c.kind==='bake'?'<p>Bram pays 6 gems. Take the time you need.</p>':c.kind==='mill'?'<p>Millie gives '+(s.millStyle?8:5)+' wood. Take the time you need.</p>':'<p>Two review facts earn useful supplies. Take the time you need.</p>'))+'<button data-action="leave-review">Leave activity</button></section>';}
       else if(panel==='lanterns')html=lanternPanel();
+      else if(panel==='depot')html=`<section class="cv2-card cv2-tray"><div class="cv2-tray-title"><div><small>HIGH PASS · ${s.depotStars===3?'GOLDEN ROOF':'SUPPLY ROUTE'}</small><h2>Pip’s deliveries</h2></div><button data-action="close" aria-label="Close depot">×</button></div>
+        <p>${s.delivery?'A sled has arrived from the pass!':'Finish a learning adventure or a patrol to bring another sled.'} Room for one delivery at a time.</p>
+        <div class="cv2-actions">${s.delivery?'<button class="primary" data-action="unload">Unload 4 wood + 2 stone</button>':''}${options.onPass?'<button data-action="pass">Visit High Pass ↑</button>':''}</div></section>`;
       else if(panel==='land')html=guide.land(s,content);
       else if(panel==='upgrades')html=guide.upgrades(s,catalog,thumb,unlockReason,options.goalMarkup?.()||'');
       else if(panel==='welcome')html=options.request?.first?firstWelcome():guide.welcome(s);
@@ -440,6 +455,7 @@
           if(panel==='bag')html+=`<h3>In your clearing</h3><div class="cv2-object-list">${s.objects.map(o=>`<button data-select="${esc(o.id)}">${catalog[o.type].name}<small>${placeName(o.x,o.y)}</small></button>`).join('')}</div>`;
         }else{
           if(s.summitBeacon)html+='<button class="cv2-trail-link" data-action="beacon">Visit my summit beacon</button>';
+          if(s.depotStars)html+='<button class="cv2-trail-link" data-action="find-depot">High Pass Supply Depot<small>'+(s.inventory.depot?'Place your free kit':s.delivery?'A sled is waiting':'Check the route')+'</small></button>';
           if(s.millEarned)html+='<button class="cv2-trail-link" data-action="mill-view">Willow Watermill<small>'+(s.millStyle?'Visit your twin wheels':'Build a second wheel · free')+'</small></button>';
           if(s.lanternEarned)html+=`<button class="cv2-trail-link" data-action="lanterns">Sensei’s Lantern Trail<small>${s.lanternSite?'Visit '+content.lanternSites[s.lanternSite].name:'Choose a home for four lights'}</small></button>`;
           html+='<h3>Today</h3>'+requestMarkup()+'<h3>My projects</h3>'+(options.goalMarkup?.()||'')+'<h3>Places</h3>';
@@ -549,6 +565,7 @@
     /* A finished home gets a small moving-in moment: the explorer and buddy walk in and settle. */
     function finishAndMoveIn(){const id=s.construction?.objectId;act({kind:'finish-build'});const home=s.objects.find(o=>o.id===id&&HOMES.includes(o.type));if(home&&!s.construction){movingIn=home.id;useObject(home);}}
     function useObject(o){
+      if(o.type==='depot'){panel='depot';ui();return;}
       // Apple trees and hives give once a day; a cottage is a companion's home.
       if(catalog[o.type].daily||o.type==='critterhome'){const to=entrances(o).find(p=>route(s,explorer,p)!==null),done=()=>{scene?.focus(o.x+.5,o.y+.5,camera,true);if(catalog[o.type].daily)act({kind:'harvest',key:o.id,day:today});else{tell(cottageLine(o));ui();}};if(to)travel(to,done,'Visiting the '+catalog[o.type].name.toLowerCase());else done();return;}
 const targets=catalog[o.type].layer==='surface'?[{x:o.x,y:o.y}]:entrances(o);const to=targets.find(p=>route(s,explorer,p)!==null);if(!to){tell('Leave an open route beside this object.');return;}const d=catalog[o.type];travel(to,()=>{scene?.focus(o.x+d.w/2,o.y+d.h/2,camera,true);if(['bench','tent','trailtent','canvas','cabin','lodge','stonehome','keep'].includes(o.type))seated=o;activity=HOMES.includes(o.type)?(o.id===movingIn?'Moving-in day! Your buddy explores every corner of your new '+catalog[o.type].name.toLowerCase()+'.':'Your buddy settles beside you. A little home, made by you.'):o.type==='bench'?'A good seat. A very good dog.':o.type==='feeder'?'A small bird stops by to say hello.':o.type==='fire'?'Warm paws, warm stories.':'A quiet moment at home.';tell(activity);},`Walking to ${d.name.toLowerCase()}`);}
@@ -568,7 +585,24 @@ const targets=catalog[o.type].layer==='surface'?[{x:o.x,y:o.y}]:entrances(o);con
       camera=reframeCamera(camera,{zoom:1.8,angle:-1.92});
       scene.focus(site.x,site.z,camera,true);persistView();dirty=true;
     }
-    let beaconView=false,groveView=false,millView=false;
+    let beaconView=false,groveView=false,millView=false,depotView=false;
+    function openDepot(){
+      if(disposed||!s.depotStars)return;
+      if(s.challenge||s.construction){tell('Finish your current activity first. Your depot is saved in the Journal.');return;}
+      if(!scene&&!recovery){depotView=true;return;}
+      depotView=false;
+      const o=s.objects.find(o=>o.type==='depot');
+      if(o){selected=o.id;preview=null;frameObject(o);useObject(o);return;}
+      choose('depot');
+      const spot=fitDepot();
+      if(spot){Object.assign(preview,spot);scene?.focus(spot.x+1,spot.y+1,camera,true);ui();}
+      tell('A free kit from High Pass. Pick a spot for your supply depot!');
+    }
+    function fitDepot(){
+      for(let y=0;y<ROWS-1;y++)for(let x=0;x<COLS-1;x++){
+        if(!placementReason(s,'depot',x,y,0))return {x,y};
+      }
+    }
     function openMill(){
       if(disposed||recovery)return;
       millView=true;
@@ -599,6 +633,9 @@ const targets=catalog[o.type].layer==='surface'?[{x:o.x,y:o.y}]:entrances(o);con
       beaconView=false;groveView=false;
       if(b.dataset.action!=='answer-review'&&b.dataset.action!=='leave-review')millView=false;
       if(b.dataset.action==='river-quest'){options.onRiver?.();return;}
+      if(b.dataset.action==='pass'){options.onPass?.();return;}
+      if(b.dataset.action==='find-depot'){openDepot();return;}
+      if(b.dataset.action==='unload'){act({kind:'unload',id:selected});ui();return;}
       if(b.dataset.action==='mill-view'){openMill();return;}
       if(b.dataset.wheel&&selectedGuardian==='mill'&&panel==='place-info'){
         if(act({kind:'mill-wheel',style:b.dataset.wheel})){
@@ -745,15 +782,16 @@ const targets=catalog[o.type].layer==='surface'?[{x:o.x,y:o.y}]:entrances(o);con
       clearTimeout(loadTimer);paused=false;resize();if(panel==='lanterns')focusLanterns();ui();if(!paused&&!raf)raf=requestAnimationFrame(frame);
       if(navigator.serviceWorker)navigator.serviceWorker.ready.then(reg=>{if(!disposed)reg.active?.postMessage({type:'CACHE_CAMP_3D'});}).catch(()=>{});
       options.onPlace?.(placeOf(Math.round(explorer.x),Math.round(explorer.y)));
-      if(millView)openMill();
+      if(depotView)openDepot();
+      else if(millView)openMill();
       else if(beaconView)openBeacon();
       else if(groveView)visitLocation('sanctuary',true);
       else if(!recovery&&panel!=='lanterns')tell(options.notice||(options.visitorName?options.visitorName+(calm()?' came to visit the Story Stones today!':' is walking over from the Guardian Grove to visit the Story Stones!'):'Welcome to Willowbrook. Your clearing is part of a bigger world.'));
     }).catch(error=>fail('world-load',error));
     resize();ui();raf=requestAnimationFrame(frame);
-    return {openMill,openBeacon,openLanterns,openGrove(){if(disposed||s.challenge)return;groveView=true;if(scene)visitLocation('sanctuary',true);},openGoal(type){if(disposed||!root.CampGoals?.valid(catalog,type))return;const g=root.CampGoals.view(catalog,s,type);if(g.placed){selected=g.placed.id;panel=null;frameObject(g.placed);ui();}else if(g.ready&&!s.construction){choose(type,g.predecessor?.id||null,!!g.predecessor);}else{panel=g.remaining||s.construction?'journal':'goal-supplies';preview=null;selected=null;ui();tell(s.construction?'Finish your current construction first.':g.remaining?'Complete '+g.remaining+' more Realm Challenges for this blueprint.':'Gather fallen wood, earn gems in learning adventures, or collect river stones.');}},dispose(){if(disposed)return;persistView();disposed=true;clearTimeout(loadTimer);abort.abort();cancelAnimationFrame(raf);try{scene?.dispose();}catch{};scene=null;host.classList.remove('cv2-three','cv2-no-webgl');host.innerHTML='';}};
+    return {openDepot,openMill,openBeacon,openLanterns,openGrove(){if(disposed||s.challenge)return;groveView=true;if(scene)visitLocation('sanctuary',true);},openGoal(type){if(disposed||!root.CampGoals?.valid(catalog,type))return;const g=root.CampGoals.view(catalog,s,type);if(g.placed){selected=g.placed.id;panel=null;frameObject(g.placed);ui();}else if(g.ready&&!s.construction){choose(type,g.predecessor?.id||null,!!g.predecessor);}else{panel=g.remaining||s.construction?'journal':'goal-supplies';preview=null;selected=null;ui();tell(s.construction?'Finish your current construction first.':g.remaining?'Complete '+g.remaining+' more Realm Challenges for this blueprint.':'Gather fallen wood, earn gems in learning adventures, or collect river stones.');}},dispose(){if(disposed)return;persistView();disposed=true;clearTimeout(loadTimer);abort.abort();cancelAnimationFrame(raf);try{scene?.dispose();}catch{};scene=null;host.classList.remove('cv2-three','cv2-no-webgl');host.innerHTML='';}};
     }catch(error){disposed=true;clearTimeout(loadTimer);abort.abort();cancelAnimationFrame(raf);try{scene?.dispose();}catch{}throw error;}
   }
-  root.CampV2={fitOrder,orderSpot,orderRows,rehome,reframeCamera,content,buildable,unlockReason,syncProgress,grantKits,autoPlace,patterns,mathable,request,requestMet,ready,bedYield,world,catalog,COLS,ROWS,sources,fresh,freshExpedition,validSave,migrateSave,footprint,placementReason,route,command,awardLearning,mount};
+  root.CampV2={syncDepot,fitOrder,orderSpot,orderRows,rehome,reframeCamera,content,buildable,unlockReason,syncProgress,grantKits,autoPlace,patterns,mathable,request,requestMet,ready,bedYield,world,catalog,COLS,ROWS,sources,fresh,freshExpedition,validSave,migrateSave,footprint,placementReason,route,command,awardLearning,mount};
   if(typeof module!=='undefined'&&module.exports)module.exports=root.CampV2;
 })(typeof window!=='undefined'?window:globalThis);
