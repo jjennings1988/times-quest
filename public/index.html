@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="app-build" content="v129">
+<meta name="app-build" content="v130">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Times Quest: The Climb to Mount Twelve</title>
 <meta name="theme-color" content="#1A1538">
@@ -925,6 +925,7 @@ body.reduce-motion .camp-viewport{scroll-snap-type:none}
 </style>
 <link rel="stylesheet" href="journey.css">
 <link rel="stylesheet" href="river.css">
+<link rel="stylesheet" href="high-pass.css">
 <link rel="stylesheet" href="opening.css">
 <link rel="stylesheet" href="squarestone-scene.css">
 <link rel="stylesheet" href="realm-scenes.css">
@@ -1115,6 +1116,9 @@ body.reduce-motion .camp-viewport{scroll-snap-type:none}
 <script src="atlas.js"></script>
 <script src="river-chart.js"></script>
 <script src="river-art.js"></script>
+<script src="high-pass.js"></script>
+<script src="high-pass-art.js"></script>
+<script src="high-pass-ui.js"></script>
 <script src="river-quest.js"></script>
 <script src="river-ui.js"></script>
 <script src="device-check.js"></script>
@@ -2189,9 +2193,9 @@ function claimRealmStarRewards(fam){
 /* One button that picks the right next thing, so opening the app to a menu of
    four modes he has no basis for choosing between is optional, not mandatory. */
 function nextAction(){
-  if(allConquered()&&!state.journey.resume&&!state.journey.current&&(!state.river?.seen||state.river.work||state.river.solved<4)){
+  if(allConquered()&&!state.journey.resume&&!state.journey.current&&(!state.river?.seen||state.river.work||state.river.pass?.active||state.river.solved<4)){
     const river=RiverQuest.normalize(state.river);
-    const stop=RiverQuest.task(river)?.site??RiverQuest.current(river);
+    const stop=river.pass.active?0:RiverQuest.task(river)?.site??RiverQuest.current(river);
     return {icon:'map',label:river.seen?'Continue to '+RiverChart.names[stop]:'Beyond Mount Twelve',sub:'The Divided Kingdom · '+RiverQuest.level(river)+'/3 restored',fn:RiverJourney.open,args:[]};
   }
   if(allConquered()&&state.river?.solved===4&&!state.campV2?.millStyle&&!state.journey.resume&&!state.journey.current)
@@ -3346,7 +3350,9 @@ function renderParent(){
       ${weak.length?`<div class="weak-list">${weak.map(k=>`<span class="weak-pill">${k.replace('*','×')}</span>`).join('')}</div>`:'<p>No struggling facts right now. 🎉</p>'}
       ${slow.length?`<p style="margin-top:10px"><b>Accurate but slow</b> (can take their time): ${slow.map(k=>k.replace('*','×')).join(', ')}</p>`:''}
     </div>
-    ${state.river?.seen?`<div class="card"><h3>The Divided Kingdom</h3><p>${RiverQuest.level(state.river)} of 3 places restored · ${state.river.rounds.reduce((a,b)=>a+b,0)} shipments completed with visual models.</p><p>Ask your explorer to show how 24 paddles fit 4 wheels, then how many wheels 6 paddles each will fill. These are guided tasks and count separately from independent fact recall.</p></div>`:''}
+    ${state.river?.seen?`<div class="card"><h3>The Divided Kingdom</h3><p>${RiverQuest.level(state.river)} of 3 places restored · High Pass ${HighPass.stars(state.river.pass)}/3 stars</p>
+      <p>${Math.min(14,state.river.pass.step)}/14 sharing deliveries · ${Math.max(0,state.river.pass.step-14)}/6 independent patrol problems. Patrols use fresh numbers after help and take place on two different days. Division stays separate from multiplication recall.</p>
+      <p>Ask your explorer to share 18 loaves among 3 crews. How does 3 × 6 prove the shares are fair?</p></div>`:''}
     <div class="card"><h3>${icon('spark')} Habit</h3><p>Learning visits in the past week: <b>${state.journey.days.filter(d=>dayDistance(d)>=0&&dayDistance(d)<7).length}</b> • Gems: <b>${state.gems}</b> • Quest today: <b>${state.questDone?'done':'not yet'}</b></p></div>
     <div class="card"><h3>${icon('target')} Fact heatmap (row × column)</h3>
       <p style="margin-bottom:8px;font-size:12px">Gray = undiscovered • Rust / amber = befriending • Green = companion • Gold = shiny companion</p>
@@ -3993,9 +3999,11 @@ function enterCampV2(){
   const owner=activeProfileId;
   if(state.summitDone)state.campV2.summitBeacon=true;
   if(state.river?.solved===4)state.campV2.millEarned=true;
+  if(state.river?.pass)state.campV2=CampV2.syncDepot(state.campV2,HighPass.stars(state.river.pass));
   try{
   campV2Session=CampV2.mount(host,{profileId:owner,currentProfileId:()=>activeProfileId,
     onRiver:allConquered()?RiverJourney.open:null,
+    onPass:allConquered()?RiverJourney.visitPass:null,
     riverBank:state.river?.bank,
     getSave:()=>state.campV2,setSave:next=>{if(owner===activeProfileId){state.campV2=next;state.gems=next.gems;saveState();updateChips();}},
     guardians:REALM_ORDER.map(family=>({family,name:REALMS[family].petName,color:REALMS[family].color,defeated:!!state.realms[family].conquered})),

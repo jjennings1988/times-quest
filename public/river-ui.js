@@ -15,6 +15,7 @@ const RiverJourney=(()=>{
   ];
   const rewards=['The crews dug a trail to the timber yard. Look for their tent on the map.','The logs reached Splitwheel! The millwrights have timber for the wheels.','Water flows down both channels again. Millie sent a second wheel design home!'];
   let host,paper,panel,view,selection,daylight,zoom,abort,mode,feedback,lastPaint;
+  let receipt;
   const progress=()=>state.river;
   const calm=()=>state.settings.calm||prefersReducedMotion();
   const btn=(id,text,cls='')=>`<button class="${cls}" data-rv="${id}">${text}</button>`;
@@ -27,6 +28,10 @@ const RiverJourney=(()=>{
   function visitMill(){
     visitCamp();
     campV2Session?.openMill();
+  }
+  function visitPass(){
+    open();
+    if(host)choose(0);
   }
   function dispose(){
     if(!host)return;
@@ -41,7 +46,8 @@ const RiverJourney=(()=>{
     abort=new AbortController();
     const {signal}=abort;
     host=$('screen-river');daylight=!state.campV2?.night;zoom=false;lastPaint='';
-    selection=s.work?Q.task(s).site:Q.current(s);
+    selection=s.pass.active?0:s.work?Q.task(s).site:Q.current(s);
+    receipt=null;
     host.innerHTML=`<header class="rv-bar"><button data-rv="leave" class="rv-back" aria-label="Return to Mount Twelve">‹ <span>Mount Twelve</span></button>
       <h1 tabindex="-1"><small>THE NORTHERN ATLAS &nbsp; · &nbsp; II</small>The Divided Kingdom</h1>
       ${btn('home','Camp ↗')}</header>
@@ -64,7 +70,16 @@ const RiverJourney=(()=>{
     const scale=innerWidth<=550?1:1.5;
     Object.assign(paper.querySelector('canvas'),{width:C.size(scale).w,height:C.size(scale).h});
     host.addEventListener('click',handle,{signal});
-    host.addEventListener('keydown',e=>{if(e.key==='Escape')run(mode==='task'||mode==='win'?'map':'leave');},{signal});
+    host.addEventListener('keydown',e=>{
+      if(e.key==='Escape')run(['pass','task','win'].includes(mode)?'map':'leave');
+      else if(mode==='pass'&&!receipt&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.repeat){
+        const p=progress().pass;
+        if(!p.help&&HighPass.task(p)?.kind==='solve'){
+          const id=/^[0-9]$/.test(e.key)?'key'+e.key:e.key==='Backspace'?'erase':null;
+          if(id){e.preventDefault();run('hp-'+id);}
+        }
+      }
+    },{signal});
     window.addEventListener('resize',()=>locate(false),{signal});
     window.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener?.('change',()=>{lastPaint='';refresh();},{signal});
     refreshSaveStatus();
@@ -113,6 +128,10 @@ const RiverJourney=(()=>{
       b.classList.toggle('rv-marked',i===3&&s.bank==='pear'||i===4&&s.bank==='slate');
       b.querySelector('i').textContent=i<level?'✓':i===3?'W':i===4?'E':i>=5?'✧':i+1;
       b.setAttribute('aria-label',names[i]+(i<level?', restored':i===level&&i<3?', ready':', preview')+(b.classList.contains('rv-marked')?', your flag':''));
+      if(i===0){
+        b.querySelector('span').textContent=names[i]+' '+HighPassUI.stars(s.pass);
+        b.setAttribute('aria-label',b.getAttribute('aria-label')+', '+HighPass.stars(s.pass)+' of 3 stars');
+      }
     });
   }
   function handle(e){
@@ -122,12 +141,61 @@ const RiverJourney=(()=>{
   function show(next,focus=true){
     mode=next;feedback='';Narrator.reset();
     host.classList.toggle('rv-solving',next==='task');
+    host.classList.toggle('rv-expedition',next==='pass');
+    if(next!=='pass')receipt=null;
     refresh();render();
     panel.scrollTop=0;
     if(focus)panel.querySelector('h2')?.focus({preventScroll:true});
   }
   function choose(i){
     selection=i;show('map');locate();
+  }
+  function pass(id){
+    const s=progress(),p=s.pass,day=dateKey();
+    if(id==='depot'&&HighPass.stars(p)>=2){
+      visitCamp();campV2Session?.openDepot();return;
+    }
+    if(id==='start'||id==='continue'){
+      receipt=null;s.seen=true;Q.begin(s,0,day);saveState();show('pass');return;
+    }
+    if(mode!=='pass'||receipt)return;
+    const task=HighPass.task(p),practice=p.practice!=null;
+    const result=Q.passAction(s,id,day);
+    if(!result)return;
+    if(['win','learn','restore','rest','master','trip'].includes(result)){
+      receipt={task,practice,id:result};
+      markExpedition('learn');
+      state.journey.days=[...new Set([...state.journey.days,day])].sort().slice(-35);
+      if(result==='restore'&&state.campV2)state.campV2=CampV2.awardLearning(state.campV2,0);
+      if(['rest','master','trip'].includes(result)&&state.campV2?.depotStars)state.campV2.delivery=true;
+      if(result==='trip'&&state.campV2?.millStyle&&!state.campV2.mills&&CampV2.validSave(state.campV2))
+        state.campV2={...state.campV2,mills:1,revision:state.campV2.revision+1};
+      saveState();
+      if(result==='win')sfx.ok();else sfx.win();
+      show('pass');return;
+    }
+    saveState();
+    if(result==='help'||result==='retry'){show('pass');return;}
+    click();
+    const t=HighPass.task(p);
+    if(!task.equal&&t.equal){show('pass');return;}
+    const scroll=panel.scrollTop;
+    if(result==='type'){
+      panel.querySelector('output').textContent=p.entry||'?';
+      panel.querySelector('[data-rv=hp-check]').disabled=!p.entry;
+      return;
+    }
+    const table=panel.querySelector('.hp-table');
+    const loads=panel.querySelectorAll('.hp-crates button b');
+    const before=Array.from(loads,b=>Number(b.textContent));
+    while(table.lastElementChild&&!table.lastElementChild.matches('.hp-guide'))table.lastElementChild.remove();
+    table.insertAdjacentHTML('beforeend',HighPassUI.table(p,t));
+    if(!calm())table.querySelectorAll('.hp-load').forEach((tray,i)=>{
+      if(t.piles[i]>before[i])tray.querySelectorAll('g')[t.piles[i]-1]?.classList.add('hp-drop');
+    });
+    panel.scrollTop=scroll;
+    const target=panel.querySelector('[data-rv="hp-'+id+'"]')||panel.querySelector('.hp-crates button');
+    target?.focus({preventScroll:true});
   }
   function run(id){
     const s=progress();
@@ -142,6 +210,7 @@ const RiverJourney=(()=>{
     }
     if(id==='look'){locate();return;}
     if(id.startsWith('pin')){choose(+id.slice(3));return;}
+    if(selection===0&&id.startsWith('hp-')){pass(id.slice(3));return;}
     if(id==='start'||id==='map'||id==='next'){
       if(id==='start'&&!calm()){
         paper.classList.add('rv-unfold');
@@ -192,6 +261,14 @@ const RiverJourney=(()=>{
   }
   function render(){
     const s=progress(),i=selection,level=Q.level(s);
+    if(i===0&&mode!=='intro'){
+      const placed=state.campV2?.objects?.some(o=>o.type==='depot');
+      if(mode==='pass'){
+        const lesson=HighPassUI.lesson(s.pass,receipt,placed);
+        panel.innerHTML=lesson.html;sayAuto(lesson.spoken);
+      }else panel.innerHTML=HighPassUI.card(s,dateKey(),placed);
+      return;
+    }
     const heading=(tag,title)=>`<small>${tag}</small><h2 tabindex="-1">${title}</h2>`;
     const words=t=>`<div class="rv-voice"><p>${t}</p>${speaker(t)}</div>`;
     const meter=`<div class="rv-meter">${[0,1,2].map(j=>`<i class="${j<level?'filled':''}"></i>`).join('')}<b>${level} of 3 restored</b></div>`;
@@ -240,7 +317,7 @@ const RiverJourney=(()=>{
         words(spoken+' '+(repeat?(state.campV2?.millStyle?'Millie has a log order ready at home.':'There’s a fresh shipment for your next visit.'):rewards[i]))+
         (i===2||state.campV2?.millStyle?main('mill',state.campV2?.millStyle?'Visit my watermill':'Build the second wheel →'):level<3?next:'')+back;
     }else if(i<3&&i>Q.current(s)){
-      body=heading('Further up the river',names[i])+words('Restore '+names[Q.current(s)]+' first to open this part of the trail.')+next;
+      body=heading('Further up the river',names[i])+words(!s.solved?'Earn two stars at High Pass to open the trail to Timber Yard.':'Restore '+names[Q.current(s)]+' first to open this part of the trail.')+next;
     }else if(i>=3){
       const bank=i===3?'pear':'slate';
       body=heading(tag,names[i])+words(stories[i])+
@@ -262,5 +339,5 @@ const RiverJourney=(()=>{
     panel.innerHTML=A.scene(scene,level>i||mode==='turn')+'<div class="rv-sheet">'+body+(mode==='task'?'':meter)+'</div>';
     if(spoken&&!feedback)sayAuto(spoken);
   }
-  return {open,mount,dispose,visitMill};
+  return {open,mount,dispose,visitMill,visitPass};
 })();

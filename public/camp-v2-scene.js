@@ -288,6 +288,40 @@ export function createScene(canvas, {catalog, footprint, sources, world, avatar,
     return g;
   }
   function model(type,mask=0,color=0){const g=new THREE.Group(),roofColor=['#52877e','#ac715e','#8e84a5','#bd9858','#53788b'][color%5];
+    if(type==='depot'){
+      const gold=currentSave?.depotStars===3,trim=gold?'#ffcf65':'#f5ecd1';
+      box(g,'#767e77',0,.13,0,1.86,.26,1.84);
+      box(g,'#905436',0,.72,-.32,1.65,1.06,1.02);
+      for(const side of [-1,1]){
+        for(const z of [-.79,.79])box(g,'#694329',side*.76,.78,z,.13,1.18,.13);
+        beam(g,'#915631',[side*.76,.88,.79],[side*.36,1.29,.79],.065);
+        for(let i=0;i<5;i++)box(g,'#b47544',side*.83,.36+i*.19,-.33,.04,.04,1.04);
+        for(const z of [-.86,.21]){
+          box(g,'#573e37',side*.48,.84,z,.36,.43,.055);
+          for(const x of [-.075,.075])piece(g,boxG,mat('#ffd68a',true),side*.48+x,.84,z*1.1,.12,.3,.05);
+        }
+      }
+      box(g,'#553a35',0,.65,.21,.44,.84,.06);
+      box(g,roofColor,0,1.29,0,1.98,.15,1.94);
+      piece(g,roofGeometry(2,.79,1.98),gold?'#e7a034':roofColor,0,1.35,0);
+      for(const side of [-1,1]){
+        box(g,trim,side*.95,1.37,0,.12,.1,2);
+        beam(g,trim,[0,2.16,side*.99],[side*.98,1.37,side*.99],.045);
+        beam(g,trim,[0,2.16,side*.99],[-side*.98,1.37,side*.99],.045);
+      }
+      box(g,trim,0,2.15,0,.14,.1,2.04);
+      if(gold){
+        box(g,'#573e37',0,2.48,-.32,.055,.74,.055);
+        box(g,'#c44332',.26,2.66,-.32,.52,.29,.046);
+        box(g,trim,.26,2.66,-.32,.14,.14,.05);
+      }
+      for(const [x,y] of [[-.44,.44],[.41,.44],[-.44,.8]]){
+        box(g,'#d19951',x,y,.59,.41,.33,.39);
+        for(const dx of [-.13,.13])box(g,'#795137',x+dx,y,.59,.046,.35,.41);
+      }
+      piece(g,boxG,mat('#ffdb78',true),0,1.1,.84,.16,.22,.16);
+      return g;
+    }
     if(type==='trailtent'){
       const home=model('tent',mask,color);home.scale.set(.92,.92,.82);g.add(home);
       for(let i=0;i<5;i++)box(g,i%2?'#b99865':'#ceb27b',-.36+i*.18,.13,.82,.17,.13,.32);
