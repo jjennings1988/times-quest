@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="app-build" content="v135">
+<meta name="app-build" content="v137">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Times Quest: The Climb to Mount Twelve</title>
 <meta name="theme-color" content="#1A1538">
@@ -1136,6 +1136,8 @@ body.reduce-motion .camp-viewport{scroll-snap-type:none}
 <script src="math-visuals.js"></script>
 <script src="mistakes.js"></script>
 <script src="division-memory.js"></script>
+<script src="turnaround.js"></script>
+<script src="division-grid.js"></script>
 <script src="family-note.js"></script>
 <script src="narrate.js"></script>
 <script src="expedition.js"></script>
@@ -1541,7 +1543,7 @@ const RATING_LABEL = ["undiscovered","discovered","befriending","befriending","c
    Defaults below reproduce the game's original behaviour exactly, so an
    existing save that predates settings plays identically until something
    is changed on purpose. */
-const APP_VERSION = '0.59.0-beta.1';
+const APP_VERSION = '0.61.0-beta.1';
 const FAST_MS = 4000;          // default bonus window
 const WINDOW_CHOICES = [3000,4000,6000,8000];
 const ROUND_CHOICES  = [8,12,16];
@@ -2663,7 +2665,7 @@ function checkAnswer(){
       const realm=state.realms[q.a];
       realm.trailFacts=RealmTrail.clean([...(realm.trailFacts||[]),q.b]);
     }
-    if(quiz.mode==='fact-trail'&&q.a===quiz.fams[0]){
+    if(quiz.mode==='fact-trail'&&operation==='multiply'&&q.a===quiz.fams[0]){
       RealmTrail.record(state.realms[q.a],q.b,{correct:true,independent});
       // Claim immediately with the saved answer, including if the child leaves
       // during feedback. The same round grant carries it to camp exactly once.
@@ -2763,6 +2765,7 @@ function showHint(q){
     : `The answer is ${q.ans}`;
   const reviewNote=q.reviewQueued
     ? `<div class="hint-review-note">↻ We will revisit this fact once. Extra help is always available.</div>`
+    : q.turn&&quiz.mode==='fact-trail'?'<div class="hint-review-note">This one is extra. Your star does not depend on it, and it will come back another day.</div>'
     : quiz.mode==='fact-trail'?'<div class="hint-review-note">This fact stays on your trail for another round. Try it on your own then. Your checked facts are safe.</div>':'';
   // Name the slip the child actually made before the general strategy.
   const oneLight=['lantern','transfer'].includes(q.encounter)&&q.a===9&&q.b>1&&q.ans===9*q.b&&q.lastGiven===10*q.b-1&&!q.assisted;
@@ -2824,6 +2827,7 @@ function finishQuiz(failed=false){
     headline=trail.count===13?'Third star earned!':added?`${added} new fact${added===1?'':'s'} checked!`:'A helpful practice stop';
     em=trail.count===13?'⭐':'🌿';
     sub=trail.count===13?'All 13 facts explored. You completed this realm’s three-star adventure!':`${trail.count}/13 checked. ${trail.remaining.length} left for your third star. ${added?'Your next round picks only unfinished facts.':'The facts you practised with help are ready to try again on your own.'}`;
+    const turned=qz.queue.filter(q=>q.turn&&q.independentOk).length;if(turned)sub+=` You also turned ${turned} fact${turned===1?'':'s'} into division!`;
   } else if(journeyOutcome){headline=journeyOutcome.headline;sub=journeyOutcome.sub;em='🌿';
   } else if(qz.mode==='trial' && passed){
     const first=!state.realms[qz.fams[0]].trial;
@@ -2954,9 +2958,17 @@ function startFactTour(fam){
   startQuiz({mode:'learn',fams:[fam],queue,timed:false,title:'Learn'});
   toast(`🧠 ${REALMS[fam].strategy}`);
 }
+/* Division joins a realm's own rounds once High Pass has taught fair sharing. Rounds that decide stars 1 and 2 never use it. */
+function sharingLearned(){return HighPass.stars(state.river.pass)>=1||state.river.solved>=1;}
+function turnarounds(facts,count){return sharingLearned()?Turnaround.pick(state.division,facts,count,{day:dateKey()}):[];}
+/* Facts of a family the child gets right lately, as [a,b] pairs. */
+function knownFacts(fam){
+  const done=factTrailProgress(fam).done;
+  return Array.from({length:13},(_,b)=>b).filter(b=>{const f=state.facts[fkey(fam,b)];return f?(f.rating||0)>=3:done.includes(b);}).map(b=>[fam,b]);
+}
 function startPractice(fam){
   lastConfig={fn:startPractice,args:[fam]};
-  const queue=[...warmupQs(fam), ...weightedFamilyFacts(fam,roundLen())];
+  const turns=turnarounds(knownFacts(fam),2),queue=[...warmupQs(fam), ...weightedFamilyFacts(fam,roundLen()-turns.length), ...turns];
   startQuiz({mode:'practice',fams:[fam],queue,timed:false,title:'Practice'});
 }
 function startFactTrail(fam){
@@ -2971,6 +2983,9 @@ function startFactTrail(fam){
     if(fam===0&&i%3===1)return {a:0,b,text:`0 × ${b}`,ans:0,prompt:`No baskets were delivered. Each would hold ${b} seeds. How many seeds arrived?`};
     return {a:fam,b,text:`${fam} × ${b}`,ans:fam*b,prompt:'One correct answer on your own checks this fact. Take all the time you need.'};
   });
+  // Two extra questions turn checked facts into division. They never decide the star.
+  const known=trail.done.length>2?trail.done:[...trail.done,...queue.map(q=>q.b)];
+  queue.push(...turnarounds(known.map(b=>[fam,b]),2));
   startQuiz({mode:'fact-trail',fams:[fam],queue,timed:false,trailStartCount:trail.count,title:`Star 3 · ×${fam} Fact Trail`});
 }
 function challengeLength(){return 6;}
@@ -3263,6 +3278,7 @@ function startMixedMayhem(){
   const fams=unlockedFamilies();
   const queue=[];
   for(let i=0;i<roundLen();i++){ const f=fams[Math.floor(Math.random()*fams.length)]; queue.push(makeQ(f,Math.floor(Math.random()*13))); }
+  turnarounds(fams.flatMap(knownFacts),3).forEach((q,i)=>queue[i*3+2]=q);
   startQuiz({mode:'practice',fams,queue,timed:false,title:'Mixed Mayhem'});
 }
 function startDivision(){
@@ -3446,6 +3462,7 @@ function renderParent(){
       <p><b>Practice loads:</b> ${state.river.loads.map((L,i)=>RiverQuest.starsAt(state.river,i)<2?'':`${RiverChart.names[i]}: ${L.open?'ready':L.rounds?`${PracticeLoads.right(L)} of the last ${PracticeLoads.recent(L).length} right first time, ${L.days.length} of 2 days`:'not started'}`).filter(Boolean).join(' · ')||'they begin after two stars'}. The next stop opens at 8 of the last 10, over two days.</p>
       <p><b>Division memory:</b> ${shares.tried?`${shares.correct} of ${shares.attempts} answers right without help across ${shares.tried} division fact${shares.tried===1?'':'s'} · ${shares.due} due for review · ${shares.secure} remembered after two weeks`:'no answers without help yet'}. Kept separate from multiplication.</p>
       <p>Ask your explorer to share 18 loaves among 3 crews. How does 3 × 6 prove the shares are fair?</p></div>`:''}
+    ${DivisionGrid.card()}
     <div class="card"><h3>${icon('spark')} Habit</h3><p>Learning visits in the past week: <b>${state.journey.days.filter(d=>dayDistance(d)>=0&&dayDistance(d)<7).length}</b> • Gems: <b>${state.gems}</b> • Quest today: <b>${state.questDone?'done':'not yet'}</b></p></div>
     <div class="card"><h3>${icon('target')} Fact heatmap (row × column)</h3>
       <p style="margin-bottom:8px;font-size:12px">Gray = undiscovered • Rust / amber = befriending • Green = companion • Gold = shiny companion</p>

@@ -119,3 +119,9 @@
 .rv-sheet .pl-cheer{margin:0 auto 8px;padding:5px 14px;width:max-content;border-radius:99px;background:#dcebd2;color:#1f5c42;font-weight:800}
 .pl-family{display:grid;justify-items:center;gap:4px;margin:4px auto 8px;color:#20443f;font:800 24px var(--display)}.pl-family b,.pl-family span{padding:5px 18px;border-radius:14px;background:#f6e3ab;border:2px solid #c59250}.pl-family span{background:#fff8e2}
 .pl-facts{list-style:none;margin:6px 0 12px;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;color:#20443f;font:800 18px var(--display)}.pl-facts li{padding:6px 14px;border-radius:12px;background:#fff8e2;border:2px solid #c59250}.pl-facts .this{background:#f6e3ab}
+
+/* Division facts in Parents */
+.dg-grid{display:grid;grid-template-columns:auto repeat(11,1fr);gap:3px;margin:8px 0;font-size:11px}.dg-grid .hd{display:flex;align-items:center;justify-content:center;min-height:20px;padding-right:2px;color:#4d5b52;font-weight:800}
+.dg-cell{display:grid;place-items:center;aspect-ratio:1;min-width:0;padding:0;border:1px solid #0002;border-radius:5px;font:800 13px/1 var(--body,inherit);font-style:normal}button.dg-cell{cursor:pointer}
+.dg-new{background:#ece6d6;color:#4d5b52}.dg-seen{background:#cfe0ea;color:#1f4459}.dg-tricky{background:#a63d2a;color:#fff}.dg-growing{background:#2f7d5b;color:#fff}.dg-solid{background:#f0bd3f;color:#3d2a00}
+.dg-key{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:5px;font-size:13px}.dg-key li{display:flex;align-items:center;gap:8px}.dg-key i{width:22px;flex:none}

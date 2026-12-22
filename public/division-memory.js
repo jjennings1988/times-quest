@@ -50,6 +50,11 @@
   }
   /* Facts missed in one of the last three tries on their own. */
   function weak(memory){return Object.entries(memory.facts).filter(([,f])=>f.recent.slice(-3).some(r=>!r.ok)).sort((a,b)=>b[1].lapses-a[1].lapses).map(([k,f])=>entry(k,f));}
+  /* 0 not met, 1 only with help or pictures, 2 missed lately, 3 right alone, 4 still right after two weeks. */
+  function level(f){
+    if(!f?.attempts)return f&&(f.helped||f.modeled)?1:0;
+    return f.ok&&f.span>=14?4:f.recent.slice(-3).some(r=>!r.ok)?2:3;
+  }
   function summary(memory,day){
     const all=Object.values(memory.facts),tried=all.filter(f=>f.attempts);
     return {met:all.length,tried:tried.length,due:all.filter(f=>f.due&&f.due<=day).length,secure:tried.filter(f=>f.span>=14&&f.ok).length,
@@ -57,6 +62,6 @@
   }
   const question=({divisor,quotient})=>({a:divisor,b:quotient,text:`${divisor*quotient} ÷ ${divisor}`,ans:quotient,
     prompt:`Share ${divisor*quotient} equally into ${divisor} group${divisor===1?'':'s'}. How many in each?`});
-  const api={normalize,record,due,weak,summary,question,INTERVALS};
+  const api={normalize,record,due,weak,level,summary,question,INTERVALS};
   root.DivisionMemory=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

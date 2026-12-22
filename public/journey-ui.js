@@ -350,7 +350,7 @@ function organizeParentPanels(){
   // The page opens on the family note. Detail and housekeeping wait behind two headings.
   const title=e=>(e.querySelector('h3')||e).textContent;
   for(const [id,name,want] of [
-    ['learning','More about their learning',['Retention across days','Fact heatmap','Family progress','Needs attention','The Divided Kingdom','Habit','What the evidence means']],
+    ['learning','More about their learning',['Retention across days','Fact heatmap','Family progress','Needs attention','The Divided Kingdom','Division facts','Habit','What the evidence means']],
     ['app','App, updates and device',['App updates','Willowbrook Camp','Device check','Advanced single-climber backup']]]){
     const cards=[...host.children].filter(e=>want.some(w=>title(e).includes(w)));if(!cards.length)continue;
     const group=document.createElement('details');group.className='journey-detail parent-group';group.dataset.parentGroup=id;group.open=parentOpenGroups.has(id);

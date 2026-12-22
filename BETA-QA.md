@@ -90,6 +90,12 @@ The painted map stays the default; switching off returns it instantly.
   map: gems and facts from both appear once. Build in Willowbrook on both: one layout stands
   and the other device's pieces are in the backpack. Try a wrong code. Delete the online copy:
   both devices keep their climbers. With sharing off, Parents offers only a backup file.
+- **Division in the realms (0.61):** with High Pass's first star, play a ×6 Fact Trail round:
+  the last two questions are division. Miss one: the trail count does not change and the note
+  says the star does not depend on it. Before High Pass, the round has no division.
+- **Division in Parents (0.60):** miss 24 ÷ 4 once and answer 24 ÷ 6 correctly. Parents → More
+  about their learning: the first shows "!", the second a tick. Tap both. Check that the marks
+  are readable on the smallest phone and with VoiceOver.
 - **Practice loads (0.59):** earn High Pass's second star. Timber Yard stays closed and Pip
   offers a practice sled. Miss one question on purpose: check the pictures and fact family,
   and that it returns with pictures. Leave halfway and come back. Do one good load, change the

@@ -150,6 +150,25 @@ Tests now include test/opening.js for the complete first expedition.
   Parents says so and its button gets a small dot. Children see no words about it.
 - Tests: test/family-merge.js, test/family-sync.js.
 
+## Division in the realms — 0.61 beta (testing)
+
+- **Turnarounds:** after High Pass's first star, a realm's known facts come back as division
+  ("Turn it around. What times 6 makes 42?"). Two at the end of each Fact Trail round, two of
+  the questions in Practice, three in Mixed Mayhem.
+- Missed and due division facts come first (public/turnaround.js). Only multiplication the
+  child already knows is used.
+- They never count toward any star or check a trail fact, and never appear in lessons, Realm
+  Challenges or guardian encounters. A miss updates division memory only.
+- Tests: test/turnaround.js.
+
+## Division in Parents — 0.60 beta (testing)
+
+- **Division facts:** Parents → More about their learning shows ÷2 to ÷12 as a grid, with a
+  mark as well as a colour. Tap a square for its record, next review and fact family.
+- A star means right after a gap of two weeks or more. A miss in the last three tries shows "!".
+  The rules are `DivisionMemory.level`; the grid only reads `state.division`.
+- Tests: test/division-grid.js.
+
 ## Practice loads and readiness — 0.59 beta (testing)
 
 - **Practice loads:** after two stars at a stop, the keeper offers a load of eight quick
